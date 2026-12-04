@@ -1,2 +1,3 @@
 /target
 /conformance/php/vendor
+/conformance/php/.phpunit.result.cache
