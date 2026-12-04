@@ -115,7 +115,8 @@
           "rule": "captcha",
           "value": {
             "literal": "0"
-          }
+          },
+          "profile": "one"
         },
         {
           "op": "session_has"

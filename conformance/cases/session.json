@@ -99,7 +99,8 @@
           "value": {
             "from": "a",
             "transform": "swapcase"
-          }
+          },
+          "profile": "sens"
         }
       ]
     },
@@ -124,7 +125,8 @@
           "op": "check",
           "value": {
             "from": "a"
-          }
+          },
+          "profile": "sens"
         }
       ]
     },
@@ -343,7 +345,8 @@
           "op": "check",
           "value": {
             "literal": "0"
-          }
+          },
+          "profile": "one"
         }
       ]
     },
@@ -381,7 +384,8 @@
           "op": "check",
           "value": {
             "from": "a"
-          }
+          },
+          "profile": "mathy"
         }
       ]
     }

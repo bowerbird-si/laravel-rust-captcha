@@ -7,7 +7,7 @@ them. The format is language-neutral and versioned (`fixtures/manifest.json`, `f
 | Path | What |
 | --- | --- |
 | `php/` | The pinned PHP project: PHP 8.5, Laravel 13.45.0, `mews/captcha` 3.5.1 (`7154a93`), Intervention Image 4.3.2, Orchestra Testbench. The generator is `php/tests/GenerateTest.php`. |
-| `cases/` | Hand-written scenarios: steps such as `issue`, `check`, `api_check`, `rule`, `travel`, with symbolic values (`{"from": "a"}` is the answer of the challenge issued `as: "a"`, `{"literal": "x"}` a fixed string, `null` a missing field). |
+| `cases/` | Hand-written scenarios: steps such as `issue`, `check`, `api_check`, `rule`, `travel`, with symbolic values (`{"from": "a"}` is the answer of the challenge issued `as: "a"`, `{"literal": "x"}` a fixed string, `null` a missing field). `check` and `rule` steps may name the `profile` the ports check against; PHP ignores it, and without it the ports use `default`. |
 | `fixtures/` | Generated. Never edit by hand, except `differences.json`. |
 | `fixtures/cases/` | The scenarios with PHP's result of each step in `php`. |
 | `fixtures/differences.json` | Hand-maintained: every place both ports deliberately differ from PHP, with the reason. |
