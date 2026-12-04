@@ -25,7 +25,8 @@ coverage matrix, the design shared with the Go port (GIN-3146) and the intended 
 - `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass. MSRV 1.99,
   edition 2024.
 - CI runs on GitHub-hosted runners (`ubuntu-24.04`), not Jog. Actions stay pinned by full SHA with a
-  version comment. No repository secrets.
+  version comment. No repository secrets. No scheduled workflows and no dependency bots in this
+  repository: the package kit's central daily run tests against the framework's `0.x`.
 - Public repository: commit as `5909558+ruttydm@users.noreply.github.com`; merge by fast-forward
   (`git push origin <branch>:main` after a rebase), never with GitHub's merge button.
 - Publishing to crates.io needs the owner's release approval. A merge never authorizes a release.
