@@ -2,8 +2,8 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.1.6"
-commit = "147831a2212c9156862f592dc986c8147945a8a1"
+version = "0.1.7"
+commit = "afb750d77d6df54b64517f344c24f9fb1448b5f4"
 
 [package]
 name = "laravel-rust-captcha"
