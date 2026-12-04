@@ -5,20 +5,22 @@ Each test app has its own captcha service and store, so these helpers are safe i
 ## Through the real image route
 
 ```rust
+use laravel::testing::prelude::*;
 use laravel_rust_captcha::testing;
+use serde_json::json;
 
 #[laravel::test(app = create)]
 async fn the_contact_form_accepts_the_captcha(app: Application) {
-    app.scope(|| testing::fix_answers("abcde")).await.unwrap();
+    app.scope(async || testing::fix_answers("abcde").await.unwrap()).await;
 
     let image = app.get("/captcha/contact").await;
     image.assert_ok();
 
     app.post("/contact")
         .with_cookies_from(&image)
-        .form([("name", "Ada"), ("captcha", "ABCDE")])
+        .form(json!({ "name": "Ada", "captcha": "ABCDE" }))
         .await
-        .assert_redirect("/thanks");
+        .assert_redirect_to("/thanks");
 }
 ```
 

@@ -88,7 +88,12 @@ Each difference has a reason; [Migrating from PHP](docs/migrating-from-php.md) l
 - **Limits:** image requests and wrong answers are throttled per client, renders are bounded, and
   out-of-range settings stop the app at boot.
 - **`captcha_img`** escapes attribute values and drops unsafe attributes.
-- No Lumen routes and no `driver` setting: there is one built-in renderer, which an app can replace.
+- **Input:** surrounding ASCII whitespace is trimmed before comparing (PHP compared it as typed).
+- **Stores:** challenges need a cache store every process shares; `discard`, failover and process-local
+  stores are refused in production.
+- **Setup:** register `CaptchaServiceProvider` yourself; Laravel for Rust has no package auto-discovery.
+- No Lumen routes, no output-buffer cleanup before the image, and no `driver` setting: there is one
+  built-in renderer, which an app can replace.
 
 ## Installation and configuration
 

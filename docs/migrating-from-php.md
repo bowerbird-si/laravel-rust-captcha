@@ -20,6 +20,7 @@
 | a prebound `ImageManager` | `CaptchaServiceProvider::new().renderer(MyRenderer)` |
 | `captcha.driver` (`gd`, `imagick`) | none: one built-in renderer |
 | Lumen routes | none |
+| `ob_clean()` before the image | not needed: responses aren't written through an output buffer |
 
 ## Name the profile in the rule
 

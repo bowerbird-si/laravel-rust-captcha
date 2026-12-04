@@ -34,9 +34,12 @@ pub struct Login {
 ## Issuing from a handler
 
 ```rust
+use laravel::http::Request;
+use laravel::view::{View, data, view};
+
 pub async fn create(request: Request) -> laravel::Result<View> {
     let challenge = laravel_rust_captcha::issue(&request, "contact").await?;
-    Ok(view!("contact", challenge))
+    Ok(view("contact", data! { challenge }))
 }
 ```
 
