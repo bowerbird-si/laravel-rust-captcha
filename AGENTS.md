@@ -8,7 +8,7 @@ The design is shared with the Go port (`bowerbird-si/laravel-go-captcha`): the c
 consumption contract, the verifier and the intended differences. `parity.toml` lists every PHP ability,
 `conformance/fixtures/differences.json` the agreed differences, and `design/` the threat model.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/51353e5370ec8d5e2ecb491a7a71fe1b0908e44c/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/76b030c7bc53d286f77e30631ffdeb39a1f74b54/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 
