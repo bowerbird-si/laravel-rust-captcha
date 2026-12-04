@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  KIT_SHA: 2c46fa4223b5a55d5695d8b41f61aa0ada41ef6c # kit-v0.2.0
+  KIT_SHA: 9dc6772e8f4ad4ef38a87b71eb00625fc9b8b54d # kit-v0.2.2
   VERSION: ${{ inputs.version }}
 
 concurrency:
@@ -163,6 +163,7 @@ jobs:
         if: steps.prepare.outputs.upload == 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          KIT_GITHUB_READ_TOKEN: ${{ github.token }}
         run: |
           python3 -I kit/bin/kit release publish --version "$VERSION" --stage registry \
             --commit "$VERIFIED_COMMIT" --digest "$VERIFIED_DIGEST" --artifacts "$RUNNER_TEMP/release-artifacts" \
