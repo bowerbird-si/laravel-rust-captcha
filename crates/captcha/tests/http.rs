@@ -58,6 +58,9 @@ fn app(configure: impl FnOnce(&mut CaptchaConfig) + 'static) -> Application {
             });
             routes.routes(|route| {
                 route.post("/no-session", validate);
+                route.get("/issue", |request: Request| async move {
+                    laravel_rust_captcha::issue(&request, "default").await.map(Json)
+                });
             });
         })
         .create()
@@ -200,12 +203,48 @@ async fn keyed_rules_bind_mode_and_profile_without_a_session_cookie() {
         .assert_status(422);
     submit(&app, &issued, "session").await.assert_ok();
 
-    let custom = app.get("/captcha/api").await.json();
+    let response = app.get("/issue").await;
+    response.assert_ok();
+    let custom = response.json();
+    assert_eq!(custom["sensitive"], false);
+    assert!(custom["img"].as_str().unwrap().starts_with("data:image/jpeg;base64,"));
     app.post("/no-session")
         .header("x-captcha-rule", "custom-key")
         .json(json!({"captcha":"session","custom_key":custom["key"]}))
         .await
         .assert_ok();
+}
+
+#[tokio::test]
+async fn src_uses_the_profile_and_a_cache_busting_suffix() {
+    let app = support::app_builder(CaptchaServiceProvider::new())
+        .with_env("APP_URL", "https://example.test")
+        .create();
+    let fixtures: serde_json::Value =
+        serde_json::from_str(include_str!("../../../conformance/fixtures/helpers.json")).unwrap();
+    let pattern = fixtures["src_pattern"].as_str().unwrap();
+    let prefix = pattern
+        .strip_prefix('^')
+        .unwrap()
+        .strip_suffix(r"\?[A-Za-z0-9]{8}$")
+        .unwrap()
+        .replace("{app_url}", "https://example.test")
+        .replace("{profile}", "flat");
+    let url = app.scope(async || laravel_rust_captcha::src("flat")).await;
+    let (path, suffix) = url.split_once('?').unwrap();
+    assert_eq!(path, prefix);
+    assert_eq!(suffix.len(), 8);
+    assert!(suffix.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+}
+
+#[tokio::test]
+async fn disable_environment_setting_keeps_routes_unregistered() {
+    let app = support::app_builder(CaptchaServiceProvider::new())
+        .with_env("CAPTCHA_DISABLE", "true")
+        .create();
+    for route in ["/captcha", "/captcha/api"] {
+        app.get(route).await.assert_not_found();
+    }
 }
 
 #[tokio::test]

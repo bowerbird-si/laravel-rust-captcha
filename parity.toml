@@ -34,14 +34,15 @@ count = 44
 source = "self"
 
 [parity]
-level = "partial"
+level = "core"
 verified = 2026-12-04
 
 # The PHP fixtures describe the oracle. A parity claim also needs a port that exercises them.
 [[ability]]
 id = "captcha.config.disable"
 upstream = "disable and CAPTCHA_DISABLE"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::disable_environment_setting_keeps_routes_unregistered", "conformance/fixtures/cases/disable.json#disable_routes_missing"]
 core = true
 
 [[ability]]
@@ -95,7 +96,8 @@ reason = "Return HTTP 404 to expose misspelled profiles and avoid probing arbitr
 [[ability]]
 id = "captcha.config.length"
 upstream = "length"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#check_value_zero"]
 
 [[ability]]
 id = "captcha.config.length_zero"
@@ -122,12 +124,14 @@ reason = "Honor the documented quality setting."
 [[ability]]
 id = "captcha.config.math"
 upstream = "math"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#math_answer"]
 
 [[ability]]
 id = "captcha.config.expire"
 upstream = "expire in seconds"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::expires_at_the_exact_deadline"]
 
 [[ability]]
 id = "captcha.config.encrypt"
@@ -138,7 +142,8 @@ reason = "Accept and ignore encrypt because no verifier leaves the server."
 [[ability]]
 id = "captcha.config.sensitive"
 upstream = "sensitive"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#case_sensitive_flipped"]
 
 [[ability]]
 id = "captcha.config.lines"
@@ -208,7 +213,8 @@ status = "planned"
 [[ability]]
 id = "captcha.config.profile_characters"
 upstream = "Profile characters"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#check_value_zero"]
 
 [[ability]]
 id = "captcha.config.profile_fonts"
@@ -246,7 +252,8 @@ reason = "Reject out-of-range settings at startup to bound CPU and memory per im
 [[ability]]
 id = "captcha.route.image"
 upstream = "GET captcha/{config?}"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::session_passes_once_and_a_wrong_answer_spends_the_default_attempt"]
 core = true
 
 [[ability]]
@@ -270,7 +277,8 @@ reason = "Send no-store so browsers and intermediaries do not retain challenge i
 [[ability]]
 id = "captcha.route.disabled"
 upstream = "Routes absent when disable is enabled"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/disable.json#disable_routes_missing"]
 
 [[ability]]
 id = "captcha.route.lumen"
@@ -322,7 +330,8 @@ reason = "Use the store as the authority for each session and profile, with only
 [[ability]]
 id = "captcha.generate.ttl"
 upstream = "Cache entry expires after expire seconds"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/api.json#api_expired"]
 
 [[ability]]
 id = "captcha.generate.no_deadline"
@@ -333,17 +342,20 @@ reason = "Allow no verification deadline while bounding storage with retention. 
 [[ability]]
 id = "captcha.check.no_session"
 upstream = "Check fails when captcha session data is absent"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#no_session"]
 
 [[ability]]
 id = "captcha.check.expired_session"
 upstream = "Missing cache entry clears the session"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#expired_after_61s"]
 
 [[ability]]
 id = "captcha.check.wrong"
 upstream = "A wrong answer consumes the default single attempt"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::session_passes_once_and_a_wrong_answer_spends_the_default_attempt", "conformance/fixtures/cases/api.json#api_wrong_then_correct"]
 core = true
 
 [[ability]]
@@ -379,7 +391,8 @@ reason = "Trim surrounding ASCII whitespace, matching normal Laravel form input 
 [[ability]]
 id = "captcha.check.api"
 upstream = "Keyed challenge verification, including cache pull and consumption"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/api.json#api_correct_once"]
 core = true
 
 [[ability]]
@@ -411,18 +424,21 @@ status = "planned"
 [[ability]]
 id = "captcha.draw.jpeg"
 upstream = "JPEG rendering and API data URI"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::keyed_rules_bind_mode_and_profile_without_a_session_cookie"]
 
 [[ability]]
 id = "captcha.helper.image"
 upstream = "captcha(config) and Captcha::create(config)"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::session_passes_once_and_a_wrong_answer_spends_the_default_attempt"]
 core = true
 
 [[ability]]
 id = "captcha.helper.issue"
 upstream = "Captcha::create(config, true) returns the API array"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::keyed_rules_bind_mode_and_profile_without_a_session_cookie"]
 
 [[ability]]
 id = "captcha.facade.profile_state"
@@ -439,7 +455,8 @@ reason = "Use a Renderer trait so callers can supply a renderer without dependin
 [[ability]]
 id = "captcha.helper.src"
 upstream = "captcha_src and Captcha::src"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::src_uses_the_profile_and_a_cache_busting_suffix"]
 core = true
 
 [[ability]]
@@ -451,13 +468,15 @@ reason = "Escape attribute values and restrict attribute names to prevent HTML i
 [[ability]]
 id = "captcha.helper.check"
 upstream = "captcha_check and Captcha::check"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/session.json#correct_once"]
 core = true
 
 [[ability]]
 id = "captcha.helper.api_check"
 upstream = "captcha_api_check helper and Captcha::check_api facade method"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/api.json#api_correct_once"]
 core = true
 
 [[ability]]
@@ -468,7 +487,8 @@ status = "planned"
 [[ability]]
 id = "captcha.rule.captcha"
 upstream = "captcha validation rule"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/rules.json#rule_correct"]
 core = true
 
 [[ability]]
@@ -480,17 +500,20 @@ reason = "The rule is implicit, so a blank or missing answer fails even without 
 [[ability]]
 id = "captcha.rule.captcha_api"
 upstream = "captcha_api:{key},{config} validation rule"
-status = "planned"
+status = "covered"
+tests = ["conformance/fixtures/cases/api.json#api_rule"]
 
 [[ability]]
 id = "captcha.rule.captcha_api_default"
 upstream = "captcha_api:{key} uses the default profile"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::keyed_rules_bind_mode_and_profile_without_a_session_cookie"]
 
 [[ability]]
 id = "captcha.rule.disabled"
 upstream = "Rules pass when disable is enabled"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::implicit_required_custom_and_disabled_rules"]
 
 [[ability]]
 id = "captcha.rule.zero"
