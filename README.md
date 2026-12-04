@@ -1,9 +1,7 @@
 # laravel-rust-captcha
 
 <!-- kit:badges -->
-[![CI](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml)
-[![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue)](#compatibility)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-captcha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: core](https://img.shields.io/badge/parity-core%20%C2%B7%2044%20fixtures-green?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 A port of [mews/captcha](https://github.com/mewebstudio/captcha) 3.5 to Laravel for Rust: a self-hosted

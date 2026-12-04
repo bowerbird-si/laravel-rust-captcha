@@ -23,33 +23,35 @@ and backed by a check (`STANDARDS.md` sections 4 and 16).
 4. **Differences from PHP** (ports): each `diverged` row, plainly.
 5. **Installation and configuration.**
 6. **Compatibility**: the framework range, MSRV or Go version.
-7. **Credits**: the PHP package and other upstream projects, by name and link. Legally required notices
+7. **Contributing**: a short, plain welcome. Contributions of every size are welcome, AI-assisted ones
+   included ("please say what you checked"); run `scripts/kit ci`; link `CONTRIBUTING.md`; open an issue
+   if unsure.
+8. **Credits**: the PHP package and other upstream projects, by name and link. Legally required notices
    stay in `NOTICE`.
-8. **Status and licence**: the maintenance status, "Community package, not affiliated with Laravel.",
+9. **Status and licence**: the maintenance status, "Community package, not affiliated with Laravel.",
    MIT, and the trust line only if `kit.toml` opts in.
 
 Longer material goes in `docs/` (the `package-docs` skill).
 
 ## The badge row
 
-One row, directly under the title, at most seven badges, always in this order. Leave out badges that
-don't apply yet; never reorder or add others.
+One line, directly under the title, at most seven badges, always in this order. `kit readme` writes it
+between the `<!-- kit:badges -->` markers from the repository's own files; never edit it by hand or add
+badges beside it.
 
 | # | Badge | Rust | Go |
 | --- | --- | --- | --- |
 | 1 | CI | ✓ | ✓ |
-| 2 | Registry | crates.io version, once released | pkg.go.dev reference, once tagged |
-| 3 | API docs | docs.rs, once released | — |
-| 4 | PHP parity | ports listed on the docs site | ports listed on the docs site |
-| 5 | Toolchain | MSRV | Go version |
-| 6 | Licence | MIT | MIT |
-| 7 | Safety | `unsafe` forbidden (every first-party library crate), or OpenSSF Scorecard once its report is published | OpenSSF Scorecard once its report is published |
+| 2 | Status | `pre-release` until the first release, then `alpha`, `beta` or `stable` (`[package] status`), plus the maintenance status when it isn't `active` | same |
+| 3 | Registry | crates.io version, once released | pkg.go.dev reference, once tagged |
+| 4 | Docs | docs.rs once released, otherwise the guide | the guide |
+| 5 | PHP parity | ports: level and fixture count from `parity.toml` | same |
+| 6 | Toolchain | MSRV | Go version |
+| 7 | Licence | MIT (left out for a released Rust port, to stay within seven) | MIT |
+| 8 | Safety | `unsafe` forbidden (every first-party library crate), or OpenSSF Scorecard once its report is published | Scorecard once published |
 
-`kit new` writes the row; `kit readme` keeps it in order. The exact Markdown per badge is in the kit's
-`templates/`; copy it, don't invent styles. The parity badge reads its JSON from the docs site
-(`https://oss.bowerbird.si/badges/<slug>/parity.json`), which builds it from `parity.toml` at the commit
-the site publishes; add it once the port is listed there. Until then, the generated parity table is the
-evidence.
+The docs badge links the guide on the docs site once `[readme] listed = true`, and `docs/index.md` before.
+After a release, set `status` to `alpha`, `beta` or `stable` and run `scripts/kit readme`.
 
 Never: download counts (until they are worth showing), stars, "made with", social badges, or a badge for
 something CI doesn't check.
@@ -79,9 +81,8 @@ generated parts are stale.
 - **Compatibility:** only versions CI tests.
 - **Parity:** only `covered` rows with tests; the level comes from the matrix.
 - **Security:** describe what the package does ("answers are hashed with …"), not adjectives.
-- **Production use:** the trust line "Used in production across multiple projects" only when
-  `trust_line = true` in `kit.toml`. A maintainer sets that only after confirming at least two separate
-  production projects run the package. Don't name them.
+- **Production use:** the line "Used in production across multiple projects" appears when
+  `trust_line = true` in `kit.toml`, a maintainers' decision. Don't name the projects.
 
 ## Voice
 
