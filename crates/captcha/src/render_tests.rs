@@ -197,6 +197,8 @@ fn seeded_profile_images() {
         fonts: Arc::new(load_fonts(&defaults.fonts).unwrap()),
         backgrounds: Arc::new(load_backgrounds(&defaults.backgrounds).unwrap()),
     };
+    assert_eq!(assets.fonts.len(), 6);
+    assert_eq!(assets.backgrounds.len(), 12);
     let corpus = [
         ("default", "ab7fk3", 17),
         ("flat", "d2ej9p", 32),
@@ -274,7 +276,7 @@ fn background_replaces_fill_and_pipeline_applies_filters_in_order() {
         seed: 53,
     })
     .unwrap();
-    let other_fill = unfiltered.bg_color("#000");
+    let other_fill = unfiltered.clone().bg_color("#000");
     assert_eq!(
         draw(&RenderInput {
             profile: &other_fill,
@@ -285,6 +287,16 @@ fn background_replaces_fill_and_pipeline_applies_filters_in_order() {
         .unwrap(),
         base,
     );
+
+    let solid = unfiltered.bg_image(false).line_color("#0000");
+    let canvas = draw(&RenderInput {
+        profile: &solid,
+        drawn: &[],
+        assets: &assets,
+        seed: 53,
+    })
+    .unwrap();
+    assert!(canvas.pixels().all(|pixel| *pixel == Rgba([255, 0, 119, 255])));
 
     let contrast_only = other_fill.contrast(profile.contrast);
     let mut expected = draw(&RenderInput {

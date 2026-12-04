@@ -48,7 +48,8 @@ core = true
 [[ability]]
 id = "captcha.config.characters.array"
 upstream = "Global characters array"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/config_tests.rs::imports_both_php_config_exports"]
 
 [[ability]]
 id = "captcha.config.characters.string"
@@ -59,12 +60,14 @@ reason = "Split the alphabet into Unicode characters so multibyte alphabets work
 [[ability]]
 id = "captcha.config.fonts_directory"
 upstream = "fontsDirectory"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/asset_config.rs::global_asset_directories_and_profile_lists_select_files"]
 
 [[ability]]
 id = "captcha.config.bgs_directory"
 upstream = "bgsDirectory"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/asset_config.rs::global_asset_directories_and_profile_lists_select_files"]
 
 [[ability]]
 id = "captcha.config.driver"
@@ -75,17 +78,20 @@ reason = "Accept and ignore the PHP driver key because the port uses one in-proc
 [[ability]]
 id = "captcha.config.profiles"
 upstream = "Five shipped named profiles"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/config_tests.rs::shipped_profiles_match_php_effective_values"]
 
 [[ability]]
 id = "captcha.config.profile_replace"
 upstream = "Application profiles replace shipped profiles in full"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/config_tests.rs::a_partial_profile_replaces_the_shipped_profile"]
 
 [[ability]]
 id = "captcha.config.profile_defaults"
 upstream = "Class defaults for missing profile keys"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/config_tests.rs::a_partial_profile_replaces_the_shipped_profile", "crates/captcha/src/config_tests.rs::shipped_profiles_match_php_effective_values"]
 
 [[ability]]
 id = "captcha.config.profile_unknown"
@@ -108,12 +114,14 @@ reason = "Reject out-of-range lengths at startup so configuration failures surfa
 [[ability]]
 id = "captcha.config.width"
 upstream = "width"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.height"
 upstream = "height"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.quality"
@@ -148,67 +156,80 @@ tests = ["conformance/fixtures/cases/session.json#case_sensitive_flipped"]
 [[ability]]
 id = "captcha.config.lines"
 upstream = "lines"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.line_width"
 upstream = "lineWidth"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::lines_use_width_and_antialias_along_the_minor_axis", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.line_color"
 upstream = "lineColor"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.angle"
 upstream = "angle"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::glyphs_match_gd_bounds", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.bg_image"
 upstream = "bgImage"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.bg_color"
 upstream = "bgColor"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.draw.contrast"
 upstream = "contrast"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::filters_match_gd", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order"]
 
 [[ability]]
 id = "captcha.draw.sharpen"
 upstream = "sharpen"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::filters_match_gd", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order"]
 
 [[ability]]
 id = "captcha.draw.blur"
 upstream = "blur"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::filters_match_gd", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order"]
 
 [[ability]]
 id = "captcha.draw.invert"
 upstream = "invert"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::filters_match_gd", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order"]
 
 [[ability]]
 id = "captcha.config.font_colors"
 upstream = "fontColors"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.text_left_padding"
 upstream = "textLeftPadding"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::layout_uses_drawn_length_for_spacing_and_profile_length_for_top", "conformance/fixtures/cases/profiles.json#math_length_5_overflows"]
 
 [[ability]]
 id = "captcha.config.margin_top"
 upstream = "marginTop"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::layout_uses_drawn_length_for_spacing_and_profile_length_for_top"]
 
 [[ability]]
 id = "captcha.config.profile_characters"
@@ -219,17 +240,20 @@ tests = ["conformance/fixtures/cases/session.json#check_value_zero"]
 [[ability]]
 id = "captcha.config.profile_fonts"
 upstream = "Profile fonts"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/asset_config.rs::global_asset_directories_and_profile_lists_select_files", "conformance/fixtures/cases/profiles.json#profile_fonts_list"]
 
 [[ability]]
 id = "captcha.config.profile_backgrounds"
 upstream = "Profile backgrounds"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/asset_config.rs::global_asset_directories_and_profile_lists_select_files"]
 
 [[ability]]
 id = "captcha.config.profile_directories"
 upstream = "Profile fontsDirectory and bgsDirectory have no effect"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/asset_config.rs::global_asset_directories_and_profile_lists_select_files"]
 
 [[ability]]
 id = "captcha.config.publish"
@@ -313,7 +337,8 @@ reason = "Use unbiased OS randomness for challenges."
 [[ability]]
 id = "captcha.generate.lowercase"
 upstream = "Lowercase unless sensitive"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/answer_tests.rs::generation_lowercases_only_insensitive_answers"]
 
 [[ability]]
 id = "captcha.generate.verifier"
@@ -398,12 +423,14 @@ core = true
 [[ability]]
 id = "captcha.draw.canvas"
 upstream = "Canvas, resized background, and drawing on the background image"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::filters_match_gd", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.draw.glyphs"
 upstream = "Random font, size, colour and angle per glyph"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::glyphs_match_gd_bounds", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.draw.spacing"
@@ -414,18 +441,20 @@ reason = "Divide by the drawn text length when it differs so math expressions fi
 [[ability]]
 id = "captcha.draw.lines"
 upstream = "Draw lines + 1 lines, including off-canvas starts"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::lines_use_width_and_antialias_along_the_minor_axis", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.draw.order"
 upstream = "Filter and draw order"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order"]
 
 [[ability]]
 id = "captcha.draw.jpeg"
 upstream = "JPEG rendering and API data URI"
 status = "covered"
-tests = ["crates/captcha/tests/http.rs::keyed_rules_bind_mode_and_profile_without_a_session_cookie"]
+tests = ["crates/captcha/tests/http.rs::keyed_rules_bind_mode_and_profile_without_a_session_cookie", "crates/captcha/src/render_tests.rs::jpeg_quality_changes_quantization_and_png_round_trips"]
 
 [[ability]]
 id = "captcha.helper.image"
@@ -536,4 +565,5 @@ reason = "Register the provider explicitly because Laravel for Rust has no auto-
 [[ability]]
 id = "captcha.assets.bundled"
 upstream = "Bundled fonts and backgrounds"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/src/render_tests.rs::seeded_profile_images"]

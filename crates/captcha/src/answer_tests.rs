@@ -22,7 +22,7 @@ fn sampled_answers_use_php_profile_alphabets_and_lengths() {
             .collect::<BTreeSet<_>>();
         let mut seen = BTreeSet::new();
         for _ in 0..1024 {
-            let answer = Answer::generate(profile, config.characters_for(profile));
+            let answer = Answer::generate(profile, config.characters_for(profile)).unwrap();
             assert_eq!(answer.drawn.len(), profile.length as usize, "{name}");
             assert_eq!(answer.expected, answer.drawn.concat(), "{name}");
             for unit in answer.drawn {
@@ -46,7 +46,7 @@ fn math_answers_match_php_expression_and_ranges() {
     let profile = Profile::default().math(true);
     let bounds = |operand: &str| row[operand][0].as_u64().unwrap()..=row[operand][1].as_u64().unwrap();
     for _ in 0..256 {
-        let answer = Answer::generate(&profile, &Characters::upstream());
+        let answer = Answer::generate(&profile, &Characters::upstream()).unwrap();
         let drawn = answer.drawn.concat();
         let (x, y) = drawn.strip_suffix(" = ").unwrap().split_once(" + ").unwrap();
         let x: u64 = x.parse().unwrap();
@@ -63,4 +63,17 @@ fn math_answers_match_php_expression_and_ranges() {
         assert!(bounds("x").contains(&x) && bounds("y").contains(&y), "{drawn}");
         assert_eq!(answer.expected, (x + y).to_string());
     }
+}
+
+#[test]
+fn generation_lowercases_only_insensitive_answers() {
+    let characters = Characters::new(["A"]);
+    let profile = Profile::default().length(2u32);
+    let insensitive = Answer::generate(&profile, &characters).unwrap();
+    assert_eq!(insensitive.drawn, ["a", "a"]);
+    assert_eq!(insensitive.expected, "aa");
+
+    let sensitive = Answer::generate(&profile.sensitive(true), &characters).unwrap();
+    assert_eq!(sensitive.drawn, ["A", "A"]);
+    assert_eq!(sensitive.expected, "AA");
 }

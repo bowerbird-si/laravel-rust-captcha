@@ -49,6 +49,21 @@ fn imports_both_php_config_exports() {
 
     let config = CaptchaConfig::from_php_json(r#"{"characters":"äöü","default":{},"driver":"gd"}"#).unwrap();
     assert_eq!(config.characters.units(), ["ä", "ö", "ü"]);
+    let config = CaptchaConfig::from_php_json(r#"{"characters":["ab",3,"ab"],"default":{}}"#).unwrap();
+    assert_eq!(config.characters.units(), ["ab", "3", "ab"]);
+}
+
+#[test]
+fn a_partial_profile_replaces_the_shipped_profile() {
+    let imported = CaptchaConfig::from_php_json(r#"{"mini":{"length":5}}"#).unwrap();
+    let replacement = imported.profiles.get("mini").unwrap();
+    assert_eq!(*replacement, Profile::default().length(5u32));
+
+    let mut defaults = CaptchaConfig::php_defaults();
+    assert_eq!(defaults.profiles.get("mini").unwrap().width, 60);
+    defaults.profile("mini", replacement.clone());
+    assert_eq!(defaults.profiles.get("mini"), Some(replacement));
+    assert_eq!(replacement.width, 120);
 }
 
 fn boot(config: CaptchaConfig) -> Result<CaptchaManager, crate::Error> {

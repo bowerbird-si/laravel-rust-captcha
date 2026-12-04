@@ -17,12 +17,15 @@ use laravel::session::Session;
 use laravel::testing::{TestResponse, prelude::*};
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 use laravel_rust_captcha::{
-    Attempts, Captcha, CaptchaConfig, CaptchaServiceProvider, DefaultRenderer, Image, RenderInput, Renderer, check,
-    check_keyed,
+    Attempts, Captcha, CaptchaConfig, CaptchaServiceProvider, DefaultRenderer, Image, Profile, RenderInput, Renderer,
+    check, check_keyed,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+// Use the renderer’s layout code for the PHP fixture without exporting it.
+#[path = "../src/render/layout.rs"]
+mod layout;
 mod support;
 
 #[derive(Deserialize)]
@@ -62,8 +65,8 @@ struct Recorder(Arc<Mutex<Option<Observation>>>);
 struct Observation {
     answer: String,
     size: Value,
-    lines: u32,
-    font_colors: Vec<String>,
+    profile: Profile,
+    drawn_length: usize,
 }
 
 impl Renderer for Recorder {
@@ -86,8 +89,8 @@ impl Renderer for Recorder {
         *self.0.lock().unwrap() = Some(Observation {
             answer,
             size,
-            lines: input.profile.lines,
-            font_colors: input.profile.font_colors.clone(),
+            profile: input.profile.clone(),
+            drawn_length: input.drawn.len(),
         });
         Ok(image)
     }
@@ -332,6 +335,18 @@ impl CaseRun {
                 Value::Null
             }
             "image_size" => self.last_image.as_ref().map_or(Value::Null, |image| image.size.clone()),
+            "layout" => {
+                let rendered = self.last_image.as_ref().expect("layout follows an image issue");
+                let width = rendered.profile.width;
+                let lefts: Vec<_> = (0..rendered.drawn_length)
+                    .map(|index| layout::text_position(&rendered.profile, index, rendered.drawn_length).0)
+                    .collect();
+                let outside = lefts
+                    .iter()
+                    .filter(|&&left| left < 0 || i64::from(left) >= i64::from(width))
+                    .count();
+                json!({"width":width, "text_length":rendered.drawn_length, "lefts":lefts, "outside":outside})
+            }
             "answer_length" => json!(
                 self.answers
                     .get(step["value"]["from"].as_str().unwrap())
@@ -352,13 +367,13 @@ impl CaseRun {
                 json!(response.status().as_u16())
             }
             "facade_prop" => {
-                let profile = self
+                let rendered = self
                     .last_image
                     .as_ref()
                     .expect("facade_create recorded the renderer input");
                 match step["name"].as_str().unwrap() {
-                    "fontColors" => json!(profile.font_colors),
-                    "lines" => json!(profile.lines),
+                    "fontColors" => json!(rendered.profile.font_colors),
+                    "lines" => json!(rendered.profile.lines),
                     name => panic!("unknown profile property {name}"),
                 }
             }
@@ -402,10 +417,6 @@ async fn php_scenarios() {
                 let expected = differences
                     .remove(&(name.clone(), index))
                     .unwrap_or_else(|| step["php"].clone());
-                if step["op"] == "layout" {
-                    eprintln!("skip {name} step {index}: glyph placement belongs to the drawing milestone");
-                    continue;
-                }
                 if expected["boot_error"] == true {
                     let error = run.app.boot().await.unwrap_err();
                     assert!(error.to_string().contains("length"), "{name}: {error}");
