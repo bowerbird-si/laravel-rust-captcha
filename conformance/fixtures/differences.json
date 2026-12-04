@@ -59,7 +59,7 @@
       "ports": {
         "status": 200
       },
-      "plan_difference": null,
+      "plan_difference": 22,
       "reason": "HEAD answers like GET but issues nothing."
     },
     {
@@ -67,7 +67,7 @@
       "step": 1,
       "php": true,
       "ports": false,
-      "plan_difference": null,
+      "plan_difference": 22,
       "reason": "HEAD issues nothing, so the session has no challenge."
     },
     {
@@ -119,7 +119,7 @@
       "step": null,
       "php": "route 500",
       "ports": "boot error",
-      "plan_difference": null,
+      "plan_difference": 23,
       "reason": "length must be 1 to 32; the config is rejected at boot instead of failing per request."
     },
     {
