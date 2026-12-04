@@ -52,3 +52,5 @@ Based on [mews/captcha](https://github.com/mewebstudio/captcha). Its licence is 
 ## Status and licence
 
 Active development. MIT licensed under [LICENSE](LICENSE).
+
+Questions go to jane@placeholder-company.biz.
