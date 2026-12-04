@@ -376,7 +376,7 @@ final class GenerateTest extends TestCase
     {
         $this->write('manifest.json', [
             'format_version' => 1,
-            'generator' => 'conformance/php (PHPUnit, Orchestra Testbench)',
+            'generator' => 'conformance/php/tests/GenerateTest.php',
             'php' => PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION,
             'packages' => [
                 'mews/captcha' => [
@@ -390,6 +390,7 @@ final class GenerateTest extends TestCase
             'app_key' => self::APP_KEY,
             'cache_store' => 'array',
             'session_driver' => 'array',
+            'design' => ['verifier.json'],
             'files' => [
                 'manifest.json' => 'This file.',
                 'profiles.json' => 'Class defaults and the effective settings of each shipped profile.',

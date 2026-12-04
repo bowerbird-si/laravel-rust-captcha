@@ -14,21 +14,25 @@ them. The format is language-neutral and versioned (`fixtures/manifest.json`, `f
 | `fixtures/verifier.json` | Known-answer vectors for the shared HMAC verifier. This is our design, computed by an independent PHP implementation, not mews/captcha behaviour. |
 | `samples/` | Random sample images from PHP, for looking at. Not checked. Refresh with `CAPTCHA_SAMPLES=1 conformance/generate.sh`. |
 
+The fixture count in `parity.toml` is the number of scenarios in `fixtures/cases/*.json`.
+The other snapshots and verifier design vectors do not add to that count.
+
 ## Regenerate
 
 ```sh
-conformance/generate.sh
+scripts/kit parity regenerate
 git diff --stat conformance/fixtures
 ```
 
-It needs PHP 8.5 with `gd` and `mbstring`, and Composer. It takes about three minutes, because
-mews/captcha bcrypt-hashes every image. Only deterministic facts are written to `fixtures/`, so a
-second run gives identical files; CI checks that.
+The kit runs `conformance/generate.sh` in the PHP 8.5 image pinned in `parity.toml`.
+For a local check, the script needs PHP 8.5 with `gd` and `mbstring`, and Composer.
+Generation takes about three minutes because mews/captcha bcrypt-hashes every image. CI checks
+that regenerating in the pinned image produces the committed files byte-for-byte.
 
 ## Add a case
 
 1. Add the case to the right file in `cases/` with a unique `id` and a one-sentence `description`.
-2. Run `conformance/generate.sh` and review the diff in `fixtures/cases/`.
+2. Run `scripts/kit parity regenerate` and review the diff in `fixtures/cases/`.
 3. If the ports deliberately differ, add an entry to `fixtures/differences.json` and a row to the
    plan's "Intended differences".
 4. Tell the Go port's session about new cases or format changes.
