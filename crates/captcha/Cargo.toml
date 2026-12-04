@@ -1,0 +1,24 @@
+[package]
+name = "laravel-rust-captcha"
+description = "Self-hosted image captcha for Laravel for Rust, based on mews/captcha: profiles, session and keyed modes, one-time challenges and validation rules. Community package, not affiliated with Laravel."
+keywords = ["laravel", "captcha", "validation", "security", "minijinja"]
+categories = ["web-programming", "authentication", "multimedia::images"]
+readme = "README.md"
+include = ["src/**", "assets/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = ["minijinja"]
+## Registers `captcha_src`, `captcha_img` and `captcha_field` in the framework's MiniJinja engine.
+minijinja = ["laravel-rust/minijinja"]
+
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+
+[lints]
+workspace = true
