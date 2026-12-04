@@ -6,7 +6,7 @@
 )]
 
 use std::net::Ipv4Addr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -393,6 +393,7 @@ async fn redis_cache() {
 #[derive(Clone, Copy, PartialEq)]
 enum Operation {
     CurrentWrite,
+    CurrentRead,
     RecordRemoval,
     RecordRead,
 }
@@ -408,7 +409,11 @@ type ArmedGate = (Operation, Arc<Gate>);
 struct GatedStore {
     memory: MemoryStore,
     armed: Arc<Mutex<Option<ArmedGate>>>,
+    reads: Arc<AtomicUsize>,
+    refunds: Arc<AtomicUsize>,
     fail_next_read: Arc<AtomicBool>,
+    fail_next_attempt: Arc<AtomicBool>,
+    fail_next_refund: Arc<AtomicBool>,
 }
 
 impl GatedStore {
@@ -416,7 +421,11 @@ impl GatedStore {
         Self {
             memory: MemoryStore::default(),
             armed: Arc::new(Mutex::new(None)),
+            reads: Arc::default(),
+            refunds: Arc::default(),
             fail_next_read: Arc::default(),
+            fail_next_attempt: Arc::default(),
+            fail_next_refund: Arc::default(),
         }
     }
 
@@ -453,6 +462,10 @@ impl GatedStore {
 
 impl Store for GatedStore {
     async fn get(&self, key: &str) -> laravel::Result<Option<String>> {
+        self.reads.fetch_add(1, Ordering::Relaxed);
+        if key.contains("captcha:s:") {
+            self.pause(Operation::CurrentRead).await;
+        }
         if key.contains("captcha:c:") {
             if self.fail_next_read.swap(false, Ordering::AcqRel) {
                 return Err(laravel::abort_with(500, "injected challenge read failure"));
@@ -475,7 +488,17 @@ impl Store for GatedStore {
     }
 
     async fn increment(&self, key: &str, by: i64) -> laravel::Result<Option<i64>> {
-        self.memory.increment(key, by).await
+        if by < 0 && key.contains("captcha:lim:") {
+            self.refunds.fetch_add(1, Ordering::Relaxed);
+            if self.fail_next_refund.swap(false, Ordering::AcqRel) {
+                return Err(laravel::abort_with(500, "injected reservation return failure"));
+            }
+        }
+        let result = self.memory.increment(key, by).await?;
+        if key.contains("captcha:n:") && self.fail_next_attempt.swap(false, Ordering::AcqRel) {
+            return Err(laravel::abort_with(500, "injected error after increment"));
+        }
+        Ok(result)
     }
 
     async fn forget(&self, key: &str) -> laravel::Result<bool> {
@@ -570,6 +593,7 @@ async fn a_cancelled_check_cannot_admit_another_final_attempt() {
             captcha.profile("default", profile);
         })
         .create();
+    app.freeze_time();
     let key = seed(&app, "default").await;
     let gate = store.pause_next(Operation::RecordRemoval);
     let checking = tokio::spawn({
@@ -585,25 +609,9 @@ async fn a_cancelled_check_cannot_admit_another_final_attempt() {
     checking.abort();
     assert!(checking.await.unwrap_err().is_cancelled());
 
-    // The check's caller is gone. The background task must still return its reservation.
-    tokio::time::timeout(
-        Duration::from_secs(1),
-        app.scope(async || {
-            let limit = laravel::rate_limit::Limit::per(1, Duration::from_secs(60));
-            while laravel::rate_limit::check("captcha:fail:default:127.0.0.1", limit)
-                .await
-                .unwrap()
-                .is_err()
-            {
-                tokio::time::sleep(Duration::from_millis(1)).await;
-            }
-        }),
-    )
-    .await
-    .expect("the cancelled check did not return its failure quota");
-    assert_eq!(check(&app, "default", &key, ANSWER).await, Verdict::Exhausted);
+    assert_eq!(check(&app, "default", &key, ANSWER).await, Verdict::Throttled);
     gate.resume.add_permits(1);
-    assert_eq!(check(&app, "default", &key, ANSWER).await, Verdict::Exhausted);
+    assert_eq!(check(&app, "default", &key, ANSWER).await, Verdict::Throttled);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -613,11 +621,12 @@ async fn concurrent_checks_reserve_the_failure_quota_before_reading_the_challeng
         .with_config(|config, _| {
             let captcha = config.section_mut::<CaptchaConfig>();
             captcha.failure_limit_per_minute = 1;
-            let mut profile = captcha.profiles.get("unlimited").unwrap().clone();
+            let mut profile = captcha.profiles.get("default").unwrap().clone();
             profile.math = true;
             captcha.profile("math", profile);
         })
         .create();
+    app.freeze_time();
     let key = app
         .scope(async || testing::seed_keyed("math", "24").await.unwrap())
         .await;
@@ -637,7 +646,7 @@ async fn concurrent_checks_reserve_the_failure_quota_before_reading_the_challeng
     assert_eq!(results, vec![Verdict::Throttled; SUBMISSIONS]);
     assert_eq!(check(&app, "math", &key, "24").await, Verdict::Throttled);
     gate.resume.add_permits(1);
-    assert_eq!(admitted.await.unwrap(), Verdict::Wrong { remaining: None });
+    assert_eq!(admitted.await.unwrap(), Verdict::Wrong { remaining: Some(2) });
     assert_eq!(check(&app, "math", &key, "24").await, Verdict::Throttled);
 }
 
@@ -647,6 +656,7 @@ async fn a_store_error_returns_the_failure_quota_reservation() {
     let app = memory(builder(), store.clone())
         .with_config(|config, _| config.section_mut::<CaptchaConfig>().failure_limit_per_minute = 1)
         .create();
+    app.freeze_time();
     let key = seed(&app, "default").await;
     store.fail_next_read.store(true, Ordering::Release);
     assert!(matches!(
@@ -662,8 +672,12 @@ async fn a_store_error_returns_the_failure_quota_reservation() {
 
 #[cfg(feature = "database")]
 #[tokio::test]
-async fn production_refuses_replicas_and_the_app_sqlite_connection() {
+async fn production_refuses_replicas_and_sqlite_aliases() {
+    let files = tempfile::tempdir().unwrap();
+    let path = files.path().join("app file.sqlite");
     for replica in [true, false] {
+        let writer = sqlite(&path);
+        let alias = writer.replace(' ', "%20");
         let app = builder()
             .with_config(move |config, _| {
                 config.app.env = laravel::config::app::Environment::Production;
@@ -678,10 +692,14 @@ async fn production_refuses_replicas_and_the_app_sqlite_connection() {
                             .read(database::Endpoint::hosts(["replica"])),
                     );
                 } else {
-                    database.add_connection(CONNECTION, database::ConnectionConfig::new("sqlite::memory:"));
+                    database.add_connection(CONNECTION, database::ConnectionConfig::new(writer));
+                    database.add_connection("alias", database::ConnectionConfig::new(alias));
                 }
                 config.set(database);
-                config.cache.add_store(STORE, DatabaseStore::new());
+                config.cache.add_store(
+                    STORE,
+                    DatabaseStore::new().connection(if replica { CONNECTION } else { "alias" }),
+                );
             })
             .create();
         let error = app.boot().await.unwrap_err();
@@ -692,4 +710,203 @@ async fn production_refuses_replicas_and_the_app_sqlite_connection() {
         };
         assert!(error.to_string().contains(expected), "{error}");
     }
+}
+
+#[cfg(not(feature = "database"))]
+#[tokio::test]
+async fn production_database_requires_the_captcha_database_feature() {
+    let app = builder()
+        .with_config(|config, _| {
+            config.app.env = laravel::config::app::Environment::Production;
+            config.cache.add_store(STORE, DatabaseStore::new());
+        })
+        .create();
+    let error = app.boot().await.unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("enable laravel-rust-captcha's `database` feature"),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn production_requires_opt_in_for_a_custom_driver() {
+    for trusted in [false, true] {
+        let app = builder()
+            .with_env("CAPTCHA_TRUST_STORE", if trusted { "true" } else { "false" })
+            .with_config(|config, _| {
+                config.app.env = laravel::config::app::Environment::Production;
+                config
+                    .cache
+                    .add_store(STORE, laravel::config::cache::StoreConfig::custom("test"));
+            })
+            .with_services(|app| {
+                app.cache().extend("test", |_, _| async { Ok(MemoryStore::default()) });
+            })
+            .create();
+        let boot = app.boot().await;
+        if trusted {
+            boot.unwrap();
+        } else {
+            let error = boot.unwrap_err();
+            assert!(error.to_string().contains("CAPTCHA_TRUST_STORE=true"), "{error}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn both_quotas_hold_under_fifty_concurrent_requests_with_a_discard_default() {
+    let app = memory(builder(), MemoryStore::default())
+        .with_env("CACHE_STORE", "discard")
+        .with_config(|config, _| {
+            config.cache.default = "discard".into();
+            config.cache.add_store("discard", StoreConfig::Discard);
+            let captcha = config.section_mut::<CaptchaConfig>();
+            captcha.throttle_per_minute = 10;
+            captcha.failure_limit_per_minute = 10;
+            captcha.max_renders = 10;
+        })
+        .create();
+    app.freeze_time();
+    let mut tasks = JoinSet::new();
+    for index in 0..50 {
+        let app = app.clone();
+        tasks.spawn(
+            app.get(if index % 2 == 0 {
+                "/captcha/mini"
+            } else {
+                "/captcha/api/flat"
+            })
+            .into_future(),
+        );
+    }
+    let mut issued = 0;
+    while let Some(response) = tasks.join_next().await {
+        let response = response.unwrap();
+        if response.status().as_u16() == 200 {
+            issued += 1;
+        } else {
+            response.assert_status(429);
+        }
+    }
+    assert_eq!(issued, 10);
+
+    let key = seed(&app, "unlimited").await;
+    let mut tasks = JoinSet::new();
+    for _ in 0..50 {
+        let app = app.clone();
+        let key = key.clone();
+        tasks.spawn(async move { check(&app, "unlimited", &key, "wrong").await });
+    }
+    let mut wrong = 0;
+    while let Some(verdict) = tasks.join_next().await {
+        match verdict.unwrap() {
+            Verdict::Wrong { .. } => wrong += 1,
+            verdict => assert_eq!(verdict, Verdict::Throttled),
+        }
+    }
+    assert_eq!(wrong, 10);
+    app.travel(60.seconds());
+    let key = seed(&app, "unlimited").await;
+    assert_eq!(
+        check(&app, "unlimited", &key, "wrong").await,
+        Verdict::Wrong { remaining: None }
+    );
+    app.get("/captcha/api/mini").await.assert_ok();
+}
+
+#[tokio::test]
+async fn session_throttling_precedes_pointer_and_record_reads() {
+    let store = GatedStore::new();
+    let app = memory(builder(), store.clone())
+        .with_config(|config, _| config.section_mut::<CaptchaConfig>().failure_limit_per_minute = 1)
+        .with_routing(|routes, _| {
+            routes.web(|routes| {
+                routes.post("/check", session_check);
+            });
+        })
+        .create();
+    app.freeze_time();
+    set_answer(&app, ANSWER).await;
+    let image = app.get("/captcha").await;
+    image.assert_ok();
+    assert!(!post(&app, &image, "wrong").await);
+    let read_count = store.reads.load(Ordering::Relaxed);
+    assert!(!post(&app, &image, ANSWER).await);
+    assert_eq!(store.reads.load(Ordering::Relaxed), read_count);
+}
+
+#[tokio::test]
+async fn session_pointer_and_record_share_one_caller_deadline() {
+    let store = GatedStore::new();
+    let app = memory(builder(), store.clone())
+        .with_routing(|routes, _| {
+            routes.web(|routes| {
+                routes.post("/check", session_check);
+            });
+        })
+        .create();
+    app.freeze_time();
+    set_answer(&app, ANSWER).await;
+    let image = app.get("/captcha").await;
+    image.assert_ok();
+    let pointer = store.pause_next(Operation::CurrentRead);
+    let checking = tokio::spawn(
+        app.post("/check")
+            .with_cookies_from(&image)
+            .header("x-answer", ANSWER)
+            .into_future(),
+    );
+    tokio::time::timeout(Duration::from_secs(1), pointer.reached.acquire())
+        .await
+        .unwrap()
+        .unwrap()
+        .forget();
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    let record = store.pause_next(Operation::RecordRead);
+    pointer.resume.add_permits(1);
+    tokio::time::timeout(Duration::from_secs(1), record.reached.acquire())
+        .await
+        .unwrap()
+        .unwrap()
+        .forget();
+    tokio::time::timeout(Duration::from_millis(1400), checking)
+        .await
+        .expect("checking exceeded its shared deadline")
+        .unwrap()
+        .assert_status(503);
+}
+
+#[tokio::test]
+async fn a_failed_return_fails_closed_after_consuming_the_challenge() {
+    let store = GatedStore::new();
+    let app = memory(builder(), store.clone()).create();
+    let key = seed(&app, "default").await;
+    store.fail_next_refund.store(true, Ordering::Release);
+    assert!(
+        matches!(check_result(&app, "default", &key, ANSWER).await, Err(Error::Store(error))
+        if error.to_string().contains("injected reservation return failure"))
+    );
+    assert_eq!(store.refunds.load(Ordering::Relaxed), 1);
+    assert_eq!(store.refunds.load(Ordering::Relaxed), 1);
+    assert_eq!(check(&app, "default", &key, ANSWER).await, Verdict::Missing);
+    assert_eq!(store.refunds.load(Ordering::Relaxed), 2);
+}
+
+#[tokio::test]
+async fn an_error_after_increment_keeps_the_quota_unit() {
+    let store = GatedStore::new();
+    let app = memory(builder(), store.clone())
+        .with_config(|config, _| config.section_mut::<CaptchaConfig>().failure_limit_per_minute = 1)
+        .create();
+    app.freeze_time();
+    let key = seed(&app, "default").await;
+    store.fail_next_attempt.store(true, Ordering::Release);
+    assert!(matches!(
+        check_result(&app, "default", &key, ANSWER).await,
+        Err(Error::Store(_))
+    ));
+    assert_eq!(store.refunds.load(Ordering::Relaxed), 0);
+    assert_eq!(check(&app, "default", &key, ANSWER).await, Verdict::Throttled);
 }

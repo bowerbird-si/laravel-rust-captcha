@@ -5,10 +5,10 @@
 //! open, and is bounded by a timeout. Failures are errors, never passes.
 
 use std::future::Future;
+use std::net::IpAddr;
 use std::time::Duration;
 
 use laravel::cache::Repository;
-use laravel_cache::rate_limit::Bucket;
 use sha2::{Digest, Sha256};
 use tokio::sync::oneshot;
 
@@ -43,6 +43,46 @@ fn current_key(session_id: &str, profile: &str) -> String {
     let hash = Sha256::digest(session_id.as_bytes());
     let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
     format!("captcha:s:{hex}:{profile}")
+}
+
+/// A unit in a fixed clock-minute window. Return it at most once, even if a store error
+/// leaves the outcome of the decrement unknown.
+struct Reservation {
+    key: String,
+    returned: bool,
+}
+
+impl Reservation {
+    async fn reserve(cache: &Repository, prefix: &str, limit: u32) -> Result<Option<Self>, Error> {
+        let minute = now_ms().div_euclid(60_000);
+        let mut reservation = Self {
+            key: format!("{prefix}:{minute}"),
+            returned: false,
+        };
+        let count = cache
+            .increment_or_add(&reservation.key, 1, Duration::from_secs(120))
+            .await
+            .map_err(Error::Store)?;
+        if count > i64::from(limit) {
+            reservation.give_back(cache).await?;
+            return Ok(None);
+        }
+        Ok(Some(reservation))
+    }
+
+    async fn give_back(&mut self, cache: &Repository) -> Result<(), Error> {
+        if std::mem::replace(&mut self.returned, true) {
+            return Ok(());
+        }
+        let count = cache.decrement(&self.key, 1).await.map_err(Error::Store)?;
+        if count.is_none() {
+            return Err(Error::Store(laravel::abort_with(
+                500,
+                "the captcha quota counter disappeared",
+            )));
+        }
+        Ok(())
+    }
 }
 
 impl ChallengeStore {
@@ -130,15 +170,22 @@ impl ChallengeStore {
             .await
     }
 
-    /// The session's current challenge for `profile`.
-    pub(crate) async fn current(&self, session_id: &str, profile: &str) -> Result<Option<String>, Error> {
-        let key = current_key(session_id, profile);
-        self.isolated(move |cache| async move { cache.get::<String>(&key).await })
-            .await
+    /// Both image routes share one quota per client across all profiles.
+    pub(crate) async fn admit_image(&self, client: IpAddr, limit: u32) -> Result<(), Error> {
+        let prefix = format!("captcha:lim:issue:*:{client}");
+        self.background(move |cache, cancelled| async move {
+            tokio::select! {
+                biased;
+                _ = cancelled => Err(Self::cancelled()),
+                result = Reservation::reserve(&cache, &prefix, limit) => {
+                    if result?.is_some() { Ok(()) } else { Err(Error::TooManyImages) }
+                }
+            }
+        })
+        .await
     }
 
-    /// Checks the submitted `input` against challenge `id`, following the shared consumption contract: at
-    /// most one pass, every comparison counted.
+    /// Reserves quota before reading either the session pointer or the record.
     pub(crate) async fn consume(
         &self,
         id: &str,
@@ -146,38 +193,37 @@ impl ChallengeStore {
         profile: &str,
         keys: Keys,
         input: String,
-        failures: Bucket,
+        failure_quota: (IpAddr, u32),
     ) -> Result<Verdict, Error> {
         let current = session_id.map(|session_id| current_key(session_id, profile));
-        let mode = if current.is_some() { Mode::Session } else { Mode::Keyed };
         let id = id.to_owned();
         let profile = profile.to_owned();
+        let (client, limit) = failure_quota;
+        let prefix = format!("captcha:lim:fail:{profile}:{client}");
         let timeout = self.timeout;
         self.background(move |cache, mut cancelled| async move {
-            // Let an admitted reservation return its handle even if the caller leaves during
-            // admission. After that, cancellation stops the record operation and returns the unit.
-            let admission = tokio::time::timeout(timeout, failures.attempt())
+            let admission = tokio::time::timeout(timeout, Reservation::reserve(&cache, &prefix, limit))
                 .await
-                .map_err(|_| Error::Timeout(timeout))?
-                .map_err(Error::Store)?;
-            let Ok((_, reservation)) = admission else {
+                .map_err(|_| Error::Timeout(timeout))??;
+            let Some(mut reservation) = admission else {
                 return Ok(Verdict::Throttled);
             };
+            let mut may_have_counted = false;
             let result = tokio::select! {
                 biased;
                 _ = &mut cancelled => Err(Self::cancelled()),
-                result = Self::consume_record(&cache, &id, mode, &profile, current.as_deref(), &keys, &input) => {
+                result = Self::consume_record(&cache, &id, &profile, current.as_deref(), &keys, &input, &mut may_have_counted) => {
                     result.map_err(Error::Store)
                 }
             };
-            if !matches!(result, Ok(Verdict::Wrong { .. })) {
-                match tokio::time::timeout(timeout, reservation.give_back()).await {
-                    Ok(Ok(())) => {}
-                    Ok(Err(error)) => {
-                        tracing::warn!(%error, %profile, "could not return a captcha failure quota reservation")
-                    }
-                    Err(_) => tracing::warn!(%profile, "returning a captcha failure quota reservation timed out"),
-                }
+            let refund = match &result {
+                Ok(verdict) => !matches!(verdict, Verdict::Wrong { .. }),
+                Err(_) => !may_have_counted,
+            };
+            if refund {
+                tokio::time::timeout(timeout, reservation.give_back(&cache))
+                    .await
+                    .map_err(|_| Error::Timeout(timeout))??;
             }
             result
         })
@@ -187,12 +233,20 @@ impl ChallengeStore {
     async fn consume_record(
         cache: &Repository,
         id: &str,
-        mode: Mode,
         profile: &str,
         current: Option<&str>,
         keys: &Keys,
         input: &str,
+        may_have_counted: &mut bool,
     ) -> laravel::Result<Verdict> {
+        let mode = if let Some(key) = current {
+            if cache.get::<String>(key).await?.as_deref() != Some(id) {
+                return Ok(Verdict::Missing);
+            }
+            Mode::Session
+        } else {
+            Mode::Keyed
+        };
         let Some(record) = cache.get::<Record>(&record_key(id)).await? else {
             return Ok(Verdict::Missing);
         };
@@ -205,6 +259,9 @@ impl ChallengeStore {
         if now_ms() >= record.deadline_ms {
             return Ok(Verdict::Expired);
         }
+        // An interrupted increment can still have reached the store. For an unlimited
+        // profile, this is also the point after which comparison can have happened.
+        *may_have_counted = true;
         let used = match record.max_attempts {
             Some(max) => match cache.increment(&counter_key(id), 1).await? {
                 None => return Ok(Verdict::Missing),
@@ -239,16 +296,6 @@ impl ChallengeStore {
         } else {
             Verdict::Missing
         })
-    }
-
-    /// Runs a closure on the store, isolated like every other operation (for the rate limits).
-    pub(crate) async fn with<T, F, Fut>(&self, operation: F) -> Result<T, Error>
-    where
-        T: Send + 'static,
-        F: FnOnce() -> Fut + Send + 'static,
-        Fut: Future<Output = laravel::Result<T>> + Send + 'static,
-    {
-        self.isolated(move |_| operation()).await
     }
 }
 

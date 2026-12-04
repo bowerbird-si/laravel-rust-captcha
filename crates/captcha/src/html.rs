@@ -17,22 +17,15 @@ pub fn escape(value: &str) -> String {
     out
 }
 
-/// Whether an attribute name is safe on an `<img>`: letters, digits, `-` and `_` (and `data-*`,
-/// `aria-*`), but no event handlers (`on*`) and none that load or style content (`src`, `srcset`,
-/// `style`, `formaction`).
+/// Whether an attribute is an allowed presentation or accessibility attribute on the image.
 #[must_use]
 pub fn safe_attribute(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    !name.is_empty()
-        && name.len() <= 64
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        && !lower.starts_with("on")
-        && !matches!(
-            lower.as_str(),
-            "src" | "srcset" | "style" | "formaction" | "href" | "xlink:href"
-        )
+    matches!(
+        name,
+        "alt" | "class" | "id" | "title" | "width" | "height" | "loading" | "decoding" | "role"
+    ) || name
+        .strip_prefix("aria-")
+        .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'))
 }
 
 /// `<img src="…" attrs…>`, with values escaped, unsafe names dropped and `alt="captcha"` added when the
@@ -45,12 +38,10 @@ where
     let mut has_alt = false;
     for (name, value) in attrs {
         if !safe_attribute(name) {
-            if !name.eq_ignore_ascii_case("src") {
-                tracing::warn!(attribute = name, "captcha_img dropped an unsafe attribute");
-            }
+            tracing::warn!(attribute = name, "captcha_img dropped an unsafe attribute");
             continue;
         }
-        has_alt |= name.eq_ignore_ascii_case("alt");
+        has_alt |= name == "alt";
         tag.push_str(&format!(" {name}=\"{}\"", escape(value)));
     }
     if !has_alt {
@@ -62,7 +53,46 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::img_tag;
+    use super::{img_tag, safe_attribute};
+
+    #[test]
+    fn only_listed_attributes_and_lowercase_aria_names_are_allowed() {
+        for name in [
+            "alt",
+            "class",
+            "id",
+            "title",
+            "width",
+            "height",
+            "loading",
+            "decoding",
+            "role",
+            "aria-label",
+            "aria-role-description",
+        ] {
+            assert!(safe_attribute(name), "{name}");
+        }
+        for name in [
+            "",
+            "ALT",
+            "Aria-label",
+            "aria-",
+            "aria-Label",
+            "aria-label1",
+            "aria-foo_bar",
+            "src",
+            "srcset",
+            "style",
+            "onload",
+            "data-note",
+            "form",
+            "name",
+            "referrerpolicy",
+            "class x",
+        ] {
+            assert!(!safe_attribute(name), "{name}");
+        }
+    }
 
     #[test]
     fn escapes_and_filters_like_the_fixture() {

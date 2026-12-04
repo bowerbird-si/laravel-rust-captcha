@@ -77,3 +77,9 @@ fn generation_lowercases_only_insensitive_answers() {
     assert_eq!(sensitive.drawn, ["A", "A"]);
     assert_eq!(sensitive.expected, "AA");
 }
+
+#[test]
+fn debug_output_discloses_lengths_without_answer_text() {
+    let answer = Answer::fixed("credential");
+    assert_eq!(format!("{answer:?}"), "Answer { drawn_units: 10, expected_bytes: 10 }");
+}

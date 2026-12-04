@@ -93,6 +93,16 @@ fn profile_limits_are_enforced_at_boot_with_the_profile_name() {
         (p.clone().blur(11u32), "blur", "0 to 10"),
         (p.clone().expire(Some(Duration::ZERO)), "expire", "at least 1 second"),
         (p.clone().retention(Duration::ZERO), "retention", "at least 1 second"),
+        (
+            p.clone().math(true).attempts(Attempts::Unlimited),
+            "attempts",
+            "29 possible sums",
+        ),
+        (
+            p.clone().math(true).attempts(Attempts::Limited(4)),
+            "attempts",
+            "29 possible sums",
+        ),
         (p.clone().attempts(Attempts::Limited(0)), "attempts", "at least 1"),
         (p.clone().characters(""), "characters", "1 to 256 entries"),
         (p.clone().characters(too_many), "characters", "1 to 256 entries"),
@@ -157,4 +167,25 @@ fn boot_checks_fonts() {
     }
     config.fonts = Assets::Directory(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("missing-font-directory"));
     assert!(boot(config).unwrap_err().to_string().contains("missing-font-directory"));
+}
+
+#[test]
+fn boot_checks_the_longest_answer_against_the_effective_alphabet() {
+    let mut config = CaptchaConfig {
+        characters: Characters::new(["a", "abcdefghijklmnop"]),
+        ..CaptchaConfig::default()
+    };
+    let long = Profile::default().length(32u32);
+    config.profile("long", long.clone());
+    let error = boot(config.clone()).unwrap_err();
+    assert!(error.to_string().contains("longest answer is 512 bytes"), "{error}");
+
+    config.profile("long", long.clone().characters(["abcdefgh"]));
+    boot(config.clone()).unwrap();
+
+    config.profile("long", long.clone().characters(["abcdefgh", "九123456"]));
+    assert!(boot(config.clone()).unwrap_err().to_string().contains("288 bytes"));
+
+    config.profile("long", long.math(true));
+    boot(config).unwrap();
 }

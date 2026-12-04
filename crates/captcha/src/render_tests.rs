@@ -184,7 +184,7 @@ fn seeded_profile_images() {
     use std::path::Path;
     use std::sync::Arc;
 
-    use crate::assets::{load_backgrounds, load_fonts};
+    use crate::assets::AssetLoader;
     use crate::challenge::Answer;
     use crate::config::CaptchaConfig;
 
@@ -193,9 +193,10 @@ fn seeded_profile_images() {
         "../../../conformance/fixtures/php_configs/example-app.json"
     ))
     .unwrap();
+    let mut loader = AssetLoader::default();
     let assets = AssetSet {
-        fonts: Arc::new(load_fonts(&defaults.fonts).unwrap()),
-        backgrounds: Arc::new(load_backgrounds(&defaults.backgrounds).unwrap()),
+        fonts: Arc::new(loader.load_fonts(&defaults.fonts).unwrap()),
+        backgrounds: Arc::new(loader.load_backgrounds(&defaults.backgrounds).unwrap()),
     };
     assert_eq!(assets.fonts.len(), 6);
     assert_eq!(assets.backgrounds.len(), 12);
@@ -218,6 +219,10 @@ fn seeded_profile_images() {
             assets: &assets,
             seed,
         };
+        assert_eq!(
+            format!("{input:?}"),
+            format!("RenderInput {{ drawn_units: {} }}", answer.drawn.len()),
+        );
         let actual = draw(&input).unwrap();
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/golden")

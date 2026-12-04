@@ -1890,7 +1890,6 @@ dependencies = [
  "image",
  "imageproc",
  "laravel-rust",
- "laravel-rust-cache",
  "rand 0.9.5",
  "rand_chacha",
  "serde",

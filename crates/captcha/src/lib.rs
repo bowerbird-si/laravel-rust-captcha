@@ -22,9 +22,8 @@
 //!
 //! # Database cache stores
 //!
-//! Enable `database` when the application already enables a database driver through `laravel-rust`.
-//! In production, the feature requires a writer-only cache connection and rejects the application's
-//! default SQLite connection. See [Laravel's database cache replica reads](https://github.com/laravel/rust-framework/issues/847).
+//! In production, database cache stores require the `database` feature and a writer-only cache
+//! connection. SQLite needs its own file, even when the app uses a different connection name. See [Laravel's database cache replica reads](https://github.com/laravel/rust-framework/issues/847).
 //! Enable `database-sqlite` to turn on these checks and Laravel's SQLite driver together. Laravel 0.2
 //! requires at least one driver when its database feature is enabled. See [Laravel's driverless database build](https://github.com/laravel/rust-framework/issues/846).
 

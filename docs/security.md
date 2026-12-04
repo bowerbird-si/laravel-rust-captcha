@@ -8,18 +8,25 @@ package.
 Each image is a challenge with a random 128-bit id. The store keeps a record with the id, its mode
 (session or keyed), its profile, a deadline, the attempt limit, and a verifier. The verifier is an
 HMAC-SHA256 of the id, profile and normalized answer, under a key derived from `APP_KEY`. The answer
-itself is never stored, logged, flashed or sent.
+itself is never stored, logged or sent. The configured answer and key fields are excluded from
+flashed old input. Register every renamed or nested field in `CAPTCHA_ANSWER_FIELDS` or
+`CAPTCHA_KEY_FIELD`.
 
 ## One pass per challenge
 
-1. Issuing writes the attempt counter, then the record.
-2. A check reads the record and its deadline.
-3. It counts the attempt (an atomic increment) before comparing, so every comparison counts.
-4. Over the limit, it stops without touching the record.
-5. A correct answer passes only if this check is the one that removes the live record. Two simultaneous
-   correct submissions can't both pass.
+1. Issuing writes the attempt counter for a limited profile, then the record.
+2. A check reserves a failure unit before any challenge read, including the current session pointer.
+3. It reads the live record and atomically counts the attempt before comparing on a limited profile.
+4. An exhausted challenge stops before comparison. A correct answer passes only if the check removes
+   the live record and, for session mode, the challenge is still current.
+5. The check returns its failure unit at most once on known outcomes other than a wrong answer.
+   A store error, deadline or cancellation before the attempt increment returns the unit. Once the
+   increment starts, an uncertain outcome keeps the unit. The same applies once comparison begins
+   on an unlimited profile.
 
-Store failures and timeouts fail the check; they never pass it.
+A store failure or timeout fails the check. If returning a unit fails after a correct comparison,
+the challenge stays consumed and the check returns a store error or timeout. The caller has one
+two-second deadline for the entire check.
 
 ## Sessions
 
@@ -29,8 +36,18 @@ bring back an earlier image.
 
 ## Limits
 
-Images per client, wrong answers per client and profile, renders at once, image sizes, and the time a
-check may wait are all bounded. See [Deployment](deployment.md).
+The challenge store admits at most N images per client per clock minute across profiles, and at most
+N wrong answers per client and profile per clock minute. Both counters use atomic increments in
+fixed windows. See [Deployment](deployment.md) for the settings and operational limits.
+
+The rule applies the 256-byte answer limit to the string it receives. The provider exempts configured
+answer and key fields from the default Laravel input middleware, so the limit on an exempt answer
+applies before whitespace normalization. Laravel can trim unregistered fields or turn empty strings
+into null first. A missing or blank submission rejected by the rule spends no attempt. A value
+that exceeds 256 bytes counts as a wrong answer if a live challenge is checked.
+
+Math challenges offer low guessing resistance. There are only 29 possible sums, and boot requires
+one to three attempts for a math profile.
 
 ## What a captcha can't do
 

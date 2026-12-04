@@ -98,7 +98,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-48 tests · 44 PHP fixtures (counted by `kit readme`)
+64 tests · 44 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

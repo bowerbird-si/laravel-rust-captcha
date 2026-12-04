@@ -20,6 +20,7 @@ mod support;
 #[derive(serde::Deserialize, laravel::validation::Validate)]
 struct Form {
     captcha: Option<String>,
+    human_code: Option<String>,
 }
 
 impl ValidatesRequest for Form {
@@ -29,6 +30,7 @@ impl ValidatesRequest for Form {
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let captcha = match request.header("x-captcha-rule") {
+            Some("renamed") => return Ok(rules.field("human_code", [Captcha::session()])),
             Some("required") => {
                 return Ok(rules.field(
                     "captcha",
@@ -47,7 +49,7 @@ impl ValidatesRequest for Form {
 
 async fn validate(request: Request) -> laravel::Result<Json<bool>> {
     let form = request.validate::<Form>().await?;
-    Ok(Json(form.captcha.is_some()))
+    Ok(Json(form.captcha.is_some() || form.human_code.is_some()))
 }
 
 fn app(configure: impl FnOnce(&mut CaptchaConfig) + 'static) -> Application {
@@ -232,11 +234,16 @@ async fn src_uses_the_profile_and_a_cache_busting_suffix() {
         .unwrap()
         .replace("{app_url}", "https://example.test")
         .replace("{profile}", "flat");
-    let url = app.scope(async || laravel_rust_captcha::src("flat")).await;
-    let (path, suffix) = url.split_once('?').unwrap();
-    assert_eq!(path, prefix);
-    assert_eq!(suffix.len(), 8);
-    assert!(suffix.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+    let urls = app
+        .scope(async || [laravel_rust_captcha::src("flat"), laravel_rust_captcha::src("flat")])
+        .await;
+    assert_ne!(urls[0], urls[1]);
+    for url in &urls {
+        let (path, suffix) = url.split_once('?').unwrap();
+        assert_eq!(path, prefix);
+        assert_eq!(suffix.len(), 8);
+        assert!(suffix.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+    }
 }
 
 #[tokio::test]
@@ -431,4 +438,121 @@ async fn the_utf8_replacement_character_is_invalid_in_every_alphabet() {
         assert!(testing::seed_keyed("default", "right\u{fffd}").await.is_err());
     })
     .await;
+}
+
+#[tokio::test]
+async fn registered_fields_keep_raw_lengths_for_form_and_json() {
+    let app = app(|_| {});
+    let oversized = format!("{}right", " ".repeat(252));
+    let max_size = format!("{}right", " ".repeat(251));
+    for (use_json, payload, status) in [
+        (false, oversized.as_str(), 422),
+        (true, oversized.as_str(), 422),
+        (false, max_size.as_str(), 200),
+        (true, max_size.as_str(), 200),
+        (true, "right", 200),
+    ] {
+        let issued = image(&app, "right", None).await;
+        let request = app
+            .post("/form")
+            .with_cookies_from(&issued)
+            .header("accept", "application/json");
+        let body = json!({"captcha": payload});
+        let response = if use_json {
+            request.json(body).await
+        } else {
+            request.form(body).await
+        };
+        response.assert_status(status);
+    }
+}
+
+#[tokio::test]
+async fn a_renamed_nested_answer_is_absent_from_redirected_old_input() {
+    let app = support::app_builder(CaptchaServiceProvider::new())
+        .with_env("CAPTCHA_ANSWER_FIELDS", "captcha, human_code, contact.backup_code")
+        .with_env("CAPTCHA_KEY_FIELD", "contact.challenge_id")
+        .with_routing(|routes, _| {
+            routes.web(|route| {
+                route.get("/renamed", || async {});
+                route.post("/renamed", validate);
+            });
+        })
+        .create();
+    let form = app.get("/renamed").await;
+    let issued = image(&app, "right", Some(&form)).await;
+    app.post("/renamed")
+        .from("/renamed")
+        .with_cookies_from(&issued)
+        .header("x-captcha-rule", "renamed")
+        .form([
+            ("human_code", "wrong"),
+            ("contact[backup_code]", "private-answer"),
+            ("contact[challenge_id]", "private-id"),
+            ("contact[title]", "keep me"),
+        ])
+        .await
+        .assert_redirect_to("/renamed")
+        .assert_session_has_input("contact.title", "keep me")
+        .assert_session_missing_input("human_code")
+        .assert_session_missing_input("contact.backup_code")
+        .assert_session_missing_input("contact.challenge_id");
+}
+
+#[tokio::test]
+async fn custom_expiry_is_applied_to_the_challenge() {
+    for (elapsed, status) in [(6, 200), (7, 422)] {
+        let app = app(|config| {
+            let profile = config
+                .profiles
+                .get("default")
+                .unwrap()
+                .clone()
+                .expire(Some(std::time::Duration::from_secs(7)));
+            config.profile("default", profile);
+        });
+        app.freeze_time();
+        let issued = image(&app, "right", None).await;
+        app.travel(elapsed.seconds());
+        submit(&app, &issued, "right").await.assert_status(status);
+    }
+}
+
+#[cfg(feature = "minijinja")]
+#[tokio::test]
+async fn minijinja_helpers_accept_positional_and_named_arguments() {
+    let views = tempfile::tempdir().unwrap();
+    std::fs::write(
+        views.path().join("helpers.html"),
+        r#"
+        <a href="{{ captcha_src('flat') }}">positional</a>
+        <a href="{{ captcha_src(profile='flat') }}">named</a>
+        {{ captcha_img('flat', alt='A&B') }}
+        {{ captcha_img(profile='flat', class='verify', alt='C&D') }}
+        {{ captcha_field(value) }}
+        {{ captcha_field(challenge=value) }}
+        "#,
+    )
+    .unwrap();
+    let path = views.path().to_owned();
+    let app = support::app_builder(CaptchaServiceProvider::new())
+        .with_views(move |views, _| {
+            views.namespace("test", path);
+        })
+        .with_routing(|routes, _| {
+            routes.routes(|routes| {
+                routes.get("/helpers", |request: Request| async move {
+                    let challenge = laravel_rust_captcha::issue(&request, "flat").await?;
+                    Ok::<_, laravel::Error>(laravel::view::view("test::helpers.html", json!({"value": challenge})))
+                });
+            });
+        })
+        .create();
+    let response = app.get("/helpers").await;
+    response.assert_ok();
+    let body = response.text();
+    assert_eq!(body.matches("/captcha/flat?").count(), 4);
+    assert_eq!(body.matches("name=\"captcha_key\"").count(), 2);
+    assert!(body.contains("alt=\"A&amp;B\""));
+    assert!(body.contains("alt=\"C&amp;D\" class=\"verify\"") || body.contains("class=\"verify\" alt=\"C&amp;D\""));
 }

@@ -27,6 +27,10 @@ use crate::manager::CaptchaManager;
 /// Unlike PHP, the rule is implicit: a missing or blank answer fails even without `required`. Put
 /// `required` first to give a missing answer its own message. The default message is "The :attribute is
 /// incorrect."; `.message(..)` replaces it. With `CAPTCHA_DISABLE`, the rule passes, as in PHP.
+///
+/// For fields registered in `CAPTCHA_ANSWER_FIELDS`, the 256-byte limit applies before trimming.
+/// A missing or blank value rejected by the rule spends no attempt. The framework may trim
+/// unregistered fields before the rule receives them.
 #[derive(Debug, Clone)]
 pub struct Captcha {
     keyed: bool,
@@ -88,10 +92,10 @@ impl From<Captcha> for Rule {
     }
 }
 
-fn text(value: Option<&InputValue>) -> Option<String> {
+fn text(value: Option<&InputValue>) -> Option<&str> {
     match value? {
-        InputValue::String(s) => Some(s.clone()),
-        InputValue::Number(n) => Some(n.as_str().to_owned()),
+        InputValue::String(s) => Some(s.as_str()),
+        InputValue::Number(n) => Some(n.as_str()),
         _ => None,
     }
 }
@@ -102,6 +106,23 @@ impl ValidationRule for Captcha {
         if manager.config().disable {
             return Ok(());
         }
+        let config = manager.config();
+        let key_field = self.key_field.as_deref().unwrap_or(&config.key_field);
+        if laravel::config().app.debug {
+            let protected = |name| name == config.key_field || config.answer_fields.iter().any(|field| field == name);
+            if !protected(field.name) {
+                tracing::warn!(
+                    field = field.name,
+                    "captcha field is unregistered; add it to CAPTCHA_ANSWER_FIELDS"
+                );
+            }
+            if self.keyed && !protected(key_field) {
+                tracing::warn!(
+                    field = key_field,
+                    "captcha key field is unregistered; set CAPTCHA_KEY_FIELD or add it to CAPTCHA_ANSWER_FIELDS"
+                );
+            }
+        }
         let wrong = || field.reject("The :attribute is incorrect.");
         let Some(answer) = text(field.value).filter(|answer| crate::normalize(answer, true).as_deref() != Some(""))
         else {
@@ -110,14 +131,13 @@ impl ValidationRule for Captcha {
         let request = field.request("captcha")?;
         let client = request.ip();
         let verdict = if self.keyed {
-            let key_field = self.key_field.as_deref().unwrap_or(&manager.config().key_field);
             let Some(key) = text(field.get(key_field)) else {
                 return Err(wrong());
             };
-            manager.check_keyed(client, &key, &self.profile, &answer).await
+            manager.check_keyed(client, key, &self.profile, answer).await
         } else {
             let session = request.session().map_err(|_| Error::NoSession.into_http())?;
-            manager.check(session, client, &self.profile, &answer).await
+            manager.check(session, client, &self.profile, answer).await
         }
         .map_err(Error::into_http)?;
         if verdict == Verdict::Passed {

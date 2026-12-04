@@ -7,13 +7,20 @@ The captcha reads the `CaptchaConfig` section. Its keys follow PHP's `config/cap
 | Variable | Default | What |
 | --- | --- | --- |
 | `CAPTCHA_DISABLE` | `false` | No routes, and the rules pass. For tests and local work. PHP: `disable`. |
-| `CAPTCHA_STORE` | the default cache store | The cache store that holds challenges. |
+| `CAPTCHA_STORE` | the default cache store | The cache store that holds challenges and both quota counters. |
 | `CAPTCHA_PATH` | `captcha` | The URL prefix of both routes. |
-| `CAPTCHA_THROTTLE` | `30` | Images per minute per client. |
-| `CAPTCHA_FAILURE_LIMIT` | `10` | Wrong answers per minute per client and profile. |
+| `CAPTCHA_THROTTLE` | `30` | At most this many images per client per clock minute. |
+| `CAPTCHA_FAILURE_LIMIT` | `10` | At most this many wrong answers per client and profile per clock minute. |
 | `CAPTCHA_MAX_RENDERS` | CPU count | Images drawn at once. |
 | `CAPTCHA_SINGLE_PROCESS` | `false` | Accept the process-local `memory` store in production. |
+| `CAPTCHA_TRUST_STORE` | `false` | Accept a custom store in production after verifying atomic operations. See [Deployment](deployment.md). |
+| `CAPTCHA_ANSWER_FIELDS` | `captcha` | Comma-separated answer field names. Use dot paths for nested fields, such as `contact.human_code`. |
 | `CAPTCHA_KEY_FIELD` | `captcha_key` | The form field that carries a keyed challenge's id. |
+
+The provider registers the answer fields and the key field with Laravel's old-input filter and
+input middleware exceptions. If a keyed rule uses a `.key_field(…)` override, include that field
+in `CAPTCHA_ANSWER_FIELDS`. If your application replaces `TrimStrings` or
+`ConvertEmptyStringsToNull`, include the captcha fields in the replacement's exception list.
 
 ## Profiles
 
@@ -62,12 +69,14 @@ the `default` profile, as in PHP.
 | `font_colors` | `fontColors` | colours | any colour |
 | `text_left_padding`, `margin_top` | `textLeftPadding`, `marginTop` | | 4, 0 |
 | `characters`, `fonts`, `backgrounds` | profile keys of the same name | | the global ones |
-| `attempts` | new | `Limited(n)` or `Unlimited` | `Limited(1)` |
+| `attempts` | new | `Limited(n)` or `Unlimited`. Math requires `Limited(1..=3)`. | `Limited(1)` |
 | `retention` | new | ≥ 1 s | 24 h, for challenges without a deadline |
 | `format` | new | `Jpeg` or `Png` | `Jpeg` |
 
-Colours are hex with or without `#` (3, 4, 6 or 8 digits), `rgb(…)` or `rgba(…)`. Invalid settings stop
-the app at boot with the profile and key named.
+Colours accept Intervention Image's named colours, hex with or without `#` (3, 4, 6 or 8
+digits), RGB and sRGB, HSL, HSV and HSB, CMYK, Oklab and Oklch. Invalid settings stop the app at
+boot with the profile and key named. The profile's longest answer must fit within 256 bytes.
+For a text profile, multiply its length by the byte length of its longest effective alphabet entry.
 
 ## Characters, fonts and backgrounds
 
@@ -81,7 +90,9 @@ captcha.backgrounds = Assets::Bundled;
 ```
 
 With the default `bundled-assets` feature, the PHP package's 6 fonts and 12 backgrounds are embedded.
-Without it, set `fonts` (and optionally `backgrounds`). Files are read once at boot.
+Without it, set `fonts` (and optionally `backgrounds`). Files are read once at boot. Asset files are limited to 8 MiB each and 32 MiB in total across
+global and profile loads. Background decoding limits dimensions to 4096 × 4096 and sets a 64 MiB
+allocation limit.
 
 ## Attempts and deadlines
 

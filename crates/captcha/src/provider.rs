@@ -6,7 +6,7 @@ use laravel::config::cache::StoreConfig;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
-use laravel::http::middleware::PreventRequestForgery;
+use laravel::http::middleware::{ConvertEmptyStringsToNull, PreventRequestForgery, TrimStrings};
 use laravel::session::StartSession;
 
 use crate::config::CaptchaConfig;
@@ -74,8 +74,11 @@ impl ServiceProvider for CaptchaServiceProvider {
         });
 
         let captcha = app.config().section::<CaptchaConfig>().clone();
-        app.errors()
-            .dont_flash(["captcha".to_owned(), captcha.key_field.clone()]);
+        let protected_fields = captcha.answer_fields.iter().chain([&captcha.key_field]);
+        app.errors().dont_flash(protected_fields.clone().cloned());
+        app.middleware()
+            .replace(TrimStrings::except(protected_fields.clone().cloned()))
+            .replace(ConvertEmptyStringsToNull::except(protected_fields.cloned()));
         if !captcha.disable {
             let path = captcha.path.trim_matches('/').to_owned();
             app.routing().web(move |route| {
@@ -145,24 +148,21 @@ async fn check_stores(app: &Container, captcha: &CaptchaConfig) -> laravel::Resu
         }
         #[cfg(not(feature = "database"))]
         StoreConfig::Database(_) if production => {
-            tracing::warn!(
-                store = name,
-                "use a writer-only connection for the captcha store. Enable the captcha's `database` feature to check for replicas at boot"
-            );
+            return Err(laravel::abort_with(
+                500,
+                format!("enable laravel-rust-captcha's `database` feature to use captcha store `{name}` in production"),
+            ));
+        }
+        StoreConfig::Memory | StoreConfig::Redis(_) | StoreConfig::Database(_) => {}
+        _ if production && !captcha.trust_store => {
+            return Err(laravel::abort_with(
+                500,
+                format!(
+                    "the captcha store `{name}` uses a custom driver; set CAPTCHA_TRUST_STORE=true only after verifying its atomic operations"
+                ),
+            ));
         }
         _ => {}
-    }
-    if production
-        && matches!(
-            config.cache.stores.get(&config.cache.default),
-            Some(StoreConfig::Memory)
-        )
-        && !captcha.single_process
-    {
-        tracing::warn!(
-            "the captcha's image and failure limits use the default cache store, which is process-local; they are \
-             per process"
-        );
     }
     Ok(())
 }
@@ -197,5 +197,38 @@ async fn check_database_store(
             ),
         ));
     }
+    let connection = manager.connection(name)?;
+    if connection.driver() == Driver::Sqlite {
+        let separate_file = || laravel::abort_with(500, "the captcha store must use a separate SQLite file");
+        if name == default {
+            return Err(separate_file());
+        }
+        let file = sqlite_file(&connection).await?.ok_or_else(separate_file)?;
+        let default_connection = manager.connection(&default)?;
+        if default_connection.driver() == Driver::Sqlite
+            && let Some(default_file) = sqlite_file(&default_connection).await?
+            && file == default_file
+        {
+            return Err(separate_file());
+        }
+    }
     Ok(())
+}
+
+/// Read the writer's actual SQLite filename, including URL decoding, relative paths and overrides
+/// resolved by the framework. SQLite returns an empty filename for an in-memory database.
+#[cfg(feature = "database")]
+async fn sqlite_file(connection: &laravel::db::AnyConnection) -> laravel::Result<Option<std::path::PathBuf>> {
+    let path = connection
+        .query("SELECT file FROM pragma_database_list WHERE name = 'main'")
+        .use_write_connection()
+        .scalar::<String>()
+        .await?;
+    path.filter(|path| !path.is_empty())
+        .map(|path| {
+            std::fs::canonicalize(path).map_err(|error| {
+                laravel::abort_with(500, format!("could not resolve a SQLite database filename: {error}"))
+            })
+        })
+        .transpose()
 }

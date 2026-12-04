@@ -1,18 +1,38 @@
 # Captcha threat model
 
-This is the design for the Rust port. The crate is in development. The challenge, rendering and framework controls below need implementation and verification before release.
-
 ## Trust boundaries
 
-Browsers and API clients can replay identifiers, submit arbitrary answers and force many requests in parallel. The application key, settings and challenge store are server-side assets. An image necessarily exposes the drawn challenge to the client and is susceptible to OCR and human solving services. Pair captcha with application throttling and offer an accessible alternative.
+Browsers and API clients can replay identifiers, submit arbitrary answers and force many requests in
+parallel. The application key, settings and challenge store are server-side assets. An image exposes
+the drawn challenge to the client and is susceptible to OCR and human solving services. Pair captcha
+with application throttling and offer an accessible alternative.
 
-## Planned controls
+## Controls
 
-- **Offline guessing and disclosure.** Generate answers and opaque challenge identifiers with the OS random generator. Keep a challenge-bound HMAC verifier on the server and compare in constant time. Keep plaintext answers and submitted key fields out of logs and flashed form input. Send image responses with `Cache-Control: no-store`.
-- **Replay and cross-profile use.** Bind each challenge to its mode and profile. In session mode the store identifies the current challenge and the session is a marker. A successful answer must remove the live record atomically before its deadline. Count every comparison against the attempt limit when configured. Treat missing records, store faults and timeouts as failure.
-- **Store integrity.** Route reads and writes to one authoritative store across app instances, outside the caller's transaction. Reject failover stores, require a separate SQLite file and bound store waits. An attacker must be unable to restore spent attempts through a transaction rollback or an old cookie.
-- **Resource exhaustion and output injection.** Bound issuance, wrong answers, input size, retention, render concurrency and render wait time. Validate asset sizes and profile ranges at startup. Escape image attributes and reject unsafe names.
+- **Offline guessing and disclosure.** Generate answers and opaque challenge identifiers with the OS
+  random generator. Keep a challenge-bound HMAC verifier and compare in constant time. Redact answer
+  text from debug output. Exclude configured answer and key fields from old input and from the
+  middleware that trims or converts strings. Apply the 256-byte limit before answer normalization.
+- **Replay and cross-profile use.** Bind each challenge to its mode and profile. In session mode the
+  store identifies the current challenge and the session holds a marker. A successful answer removes
+  the live record atomically before its deadline. Limited profiles count an attempt before comparing.
+  Math profiles allow at most three attempts against 29 possible sums.
+- **Store integrity.** Route reads and writes to one authoritative store outside the caller's
+  transaction. Refuse failover and discard stores. Production permits Redis, a checked writer-only
+  database store, explicitly single-process memory or an explicitly trusted custom driver. Detect
+  SQLite file aliases at boot. Store faults and deadline expiry fail the check.
+- **Quota integrity.** Keep both counters on the challenge store. A fixed window admits at most N
+  images per client and N wrong answers per client and profile per clock minute. Reserve before
+  reading even the session pointer. Return each reservation at most once. Keep it on a wrong answer
+  or an uncertain outcome at or after the attempt increment. A refund error after a pass fails the
+  check with the record consumed. A single two-second deadline covers the check.
+- **Resource exhaustion and output injection.** Bound retention, render concurrency and render wait
+  time. Limit assets to 32 MiB of input across all profiles, with decoder limits of 4096 × 4096
+  and 64 MiB. Escape attribute values and allow only the named presentation and accessibility
+  attributes on generated images. Send image responses with `Cache-Control: no-store`.
 
 ## Release evidence
 
-Exercise concurrent final submissions, refresh races, expired and evicted records, rollback, store faults, throttling and rendering saturation. Run verifier vectors on the supported backends, fuzz parsers that accept untrusted input and have a human maintainer review the release candidate.
+The test suite exercises concurrent submissions, refresh races, expiry and eviction, transaction
+rollback, store faults, throttling, input redaction and rendering saturation. See
+[Fuzzing](fuzzing.md) for the parser and HTML filter runs. A maintainer reviews the release candidate.

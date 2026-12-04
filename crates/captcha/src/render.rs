@@ -23,7 +23,6 @@ mod layout;
 use layout::text_position;
 
 /// What to draw.
-#[derive(Debug)]
 #[non_exhaustive]
 pub struct RenderInput<'a> {
     /// The profile's drawing settings.
@@ -35,6 +34,14 @@ pub struct RenderInput<'a> {
     /// Seeds the noise (fonts, sizes, angles, colours, lines, background). The answer is not derived
     /// from it.
     pub seed: u64,
+}
+
+impl std::fmt::Debug for RenderInput<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RenderInput")
+            .field("drawn_units", &self.drawn.len())
+            .finish()
+    }
 }
 
 /// An encoded image.

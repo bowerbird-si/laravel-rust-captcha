@@ -92,3 +92,44 @@ async fn global_asset_directories_and_profile_lists_select_files() {
         );
     }
 }
+
+#[tokio::test]
+async fn oversized_backgrounds_are_skipped_before_decode() {
+    let scratch = tempfile::tempdir().unwrap();
+    let background = scratch.path().join("too-wide.png");
+    RgbaImage::new(4097, 1).save(&background).unwrap();
+    let assets = AssetRecorder::default();
+    let app = support::app_builder(CaptchaServiceProvider::new().renderer(assets.clone()))
+        .with_config(move |app, _| {
+            app.section_mut::<CaptchaConfig>().backgrounds = laravel_rust_captcha::Assets::Files(vec![background]);
+        })
+        .create();
+    app.get("/captcha").await.assert_ok();
+    assert!(assets.0.lock().unwrap().take().unwrap().backgrounds.is_empty());
+}
+
+#[tokio::test]
+async fn asset_budget_is_shared_across_global_and_profile_loads() {
+    let scratch = tempfile::tempdir().unwrap();
+    let file = scratch.path().join("background.png");
+    fs::File::create(&file).unwrap().set_len(8 * 1024 * 1024).unwrap();
+    let app = support::app_builder(CaptchaServiceProvider::new())
+        .with_config(move |app, _| {
+            let config = app.section_mut::<CaptchaConfig>();
+            config.backgrounds = laravel_rust_captcha::Assets::Files(vec![file.clone(); 3]);
+            let profile = config
+                .profiles
+                .get("default")
+                .unwrap()
+                .clone()
+                .backgrounds(laravel_rust_captcha::Assets::Files(vec![file]));
+            config.profile("extra", profile);
+        })
+        .create();
+
+    let error = app.boot().await.unwrap_err();
+    assert!(
+        error.to_string().contains("captcha assets exceed 32 MiB in total"),
+        "{error}"
+    );
+}

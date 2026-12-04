@@ -28,7 +28,6 @@ minijinja = ["laravel-rust/minijinja"]
 
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false }
-laravel-cache = { package = "laravel-rust-cache", version = "0.2", default-features = false }
 ab_glyph = "0.2"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

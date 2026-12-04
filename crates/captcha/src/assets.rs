@@ -1,15 +1,29 @@
 //! Fonts and backgrounds, loaded once at boot.
 
+use std::io::{Cursor, Read};
 use std::path::Path;
 use std::sync::Arc;
 
 use ab_glyph::FontArc;
-use image::RgbaImage;
+use image::{ImageReader, Limits, RgbaImage};
 
 use crate::config::{Assets, ConfigError};
 
 /// Larger asset files are refused, so a misconfigured folder can't exhaust memory at boot.
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_ASSET_BYTES: u64 = 32 * 1024 * 1024;
+
+pub(crate) struct AssetLoader {
+    remaining: u64,
+}
+
+impl Default for AssetLoader {
+    fn default() -> Self {
+        Self {
+            remaining: MAX_ASSET_BYTES,
+        }
+    }
+}
 
 /// Decoded fonts and backgrounds.
 #[derive(Clone)]
@@ -50,30 +64,64 @@ pub const BUNDLED_BACKGROUNDS: &[(&str, &[u8])] = bundled!("backgrounds":
 
 type AssetFiles = Result<Vec<(String, Vec<u8>)>, ConfigError>;
 
-fn files(source: &Assets, what: &str, bundled: fn() -> AssetFiles) -> AssetFiles {
-    let read = |path: &Path| -> Result<(String, Vec<u8>), ConfigError> {
-        let size = std::fs::metadata(path)
-            .map_err(|e| ConfigError(format!("captcha {what} `{}`: {e}", path.display())))?
-            .len();
-        if size > MAX_FILE_BYTES {
-            return Err(ConfigError(format!("captcha {what} `{}` is over 8 MB", path.display())));
+impl AssetLoader {
+    fn charge(&mut self, size: u64) -> Result<(), ConfigError> {
+        self.remaining = self
+            .remaining
+            .checked_sub(size)
+            .ok_or_else(|| ConfigError("captcha assets exceed 32 MiB in total".into()))?;
+        Ok(())
+    }
+
+    fn read(&mut self, path: &Path, what: &str) -> Result<(String, Vec<u8>), ConfigError> {
+        let error = |e| ConfigError(format!("captcha {what} `{}`: {e}", path.display()));
+        let mut bytes = Vec::new();
+        let metadata = std::fs::metadata(path).map_err(error)?;
+        if !metadata.is_file() {
+            return Err(ConfigError(format!(
+                "captcha {what} `{}` is not a regular file",
+                path.display()
+            )));
         }
-        let bytes =
-            std::fs::read(path).map_err(|e| ConfigError(format!("captcha {what} `{}`: {e}", path.display())))?;
+        let limit = self.remaining.min(MAX_FILE_BYTES);
+        if metadata.len() <= limit {
+            std::fs::File::open(path)
+                .map_err(error)?
+                .take(limit + 1)
+                .read_to_end(&mut bytes)
+                .map_err(error)?;
+        }
+        let size = metadata.len().max(bytes.len() as u64);
+        if size > MAX_FILE_BYTES {
+            return Err(ConfigError(format!(
+                "captcha {what} `{}` is over 8 MiB",
+                path.display()
+            )));
+        }
+        self.charge(size)?;
         Ok((path.display().to_string(), bytes))
-    };
-    match source {
-        Assets::Bundled => bundled(),
-        Assets::Files(paths) => paths.iter().map(|path| read(path)).collect(),
-        Assets::Directory(dir) => {
-            let mut paths: Vec<_> = std::fs::read_dir(dir)
-                .map_err(|e| ConfigError(format!("captcha {what} folder `{}`: {e}", dir.display())))?
-                .filter_map(Result::ok)
-                .map(|entry| entry.path())
-                .filter(|path| path.is_file())
-                .collect();
-            paths.sort();
-            paths.iter().map(|path| read(path)).collect()
+    }
+
+    fn files(&mut self, source: &Assets, what: &str, bundled: fn() -> AssetFiles) -> AssetFiles {
+        match source {
+            Assets::Bundled => {
+                let files = bundled()?;
+                for (_, bytes) in &files {
+                    self.charge(bytes.len() as u64)?;
+                }
+                Ok(files)
+            }
+            Assets::Files(paths) => paths.iter().map(|path| self.read(path, what)).collect(),
+            Assets::Directory(dir) => {
+                let mut paths: Vec<_> = std::fs::read_dir(dir)
+                    .map_err(|e| ConfigError(format!("captcha {what} folder `{}`: {e}", dir.display())))?
+                    .filter_map(Result::ok)
+                    .map(|entry| entry.path())
+                    .filter(|path| path.is_file())
+                    .collect();
+                paths.sort();
+                paths.iter().map(|path| self.read(path, what)).collect()
+            }
         }
     }
 }
@@ -106,45 +154,57 @@ fn bundled_backgrounds() -> AssetFiles {
     Ok(Vec::new())
 }
 
-/// Loads and decodes fonts. Files that aren't fonts (such as licence texts) are skipped in a folder.
-///
-/// # Errors
-///
-/// A file can't be read, or no font was found.
-pub fn load_fonts(source: &Assets) -> Result<Vec<FontArc>, ConfigError> {
-    let fonts: Vec<FontArc> = files(source, "font", bundled_fonts)?
-        .into_iter()
-        .filter_map(|(name, bytes)| match FontArc::try_from_vec(bytes) {
-            Ok(font) => Some(font),
-            Err(_) => {
-                if matches!(source, Assets::Files(_)) {
-                    tracing::warn!(file = %name, "not a font; skipped");
+impl AssetLoader {
+    /// Loads and decodes fonts. Files that aren't fonts (such as licence texts) are skipped in a folder.
+    ///
+    /// # Errors
+    ///
+    /// A file can't be read, or no font was found.
+    pub(crate) fn load_fonts(&mut self, source: &Assets) -> Result<Vec<FontArc>, ConfigError> {
+        let fonts: Vec<FontArc> = self
+            .files(source, "font", bundled_fonts)?
+            .into_iter()
+            .filter_map(|(name, bytes)| match FontArc::try_from_vec(bytes) {
+                Ok(font) => Some(font),
+                Err(_) => {
+                    if matches!(source, Assets::Files(_)) {
+                        tracing::warn!(file = %name, "not a font; skipped");
+                    }
+                    None
                 }
-                None
-            }
-        })
-        .collect();
-    if fonts.is_empty() {
-        return Err(ConfigError("the captcha has no usable fonts".into()));
+            })
+            .collect();
+        if fonts.is_empty() {
+            return Err(ConfigError("the captcha has no usable fonts".into()));
+        }
+        Ok(fonts)
     }
-    Ok(fonts)
-}
 
-/// Loads and decodes backgrounds. Files that aren't images are skipped in a folder.
-///
-/// # Errors
-///
-/// A file can't be read.
-pub fn load_backgrounds(source: &Assets) -> Result<Vec<RgbaImage>, ConfigError> {
-    Ok(files(source, "background", bundled_backgrounds)?
-        .into_iter()
-        .filter_map(|(name, bytes)| match image::load_from_memory(&bytes) {
-            Ok(image) if image.width() <= 4096 && image.height() <= 4096 => Some(image.to_rgba8()),
-            Ok(_) => {
-                tracing::warn!(file = %name, "background over 4096 pixels; skipped");
-                None
-            }
-            Err(_) => None,
-        })
-        .collect())
+    /// Loads and decodes backgrounds. Files that aren't images are skipped in a folder.
+    ///
+    /// # Errors
+    ///
+    /// A file can't be read.
+    pub(crate) fn load_backgrounds(&mut self, source: &Assets) -> Result<Vec<RgbaImage>, ConfigError> {
+        Ok(self
+            .files(source, "background", bundled_backgrounds)?
+            .into_iter()
+            .filter_map(|(name, bytes)| {
+                let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+                let mut limits = Limits::default();
+                limits.max_image_width = Some(4096);
+                limits.max_image_height = Some(4096);
+                limits.max_alloc = Some(64 * 1024 * 1024);
+                reader.limits(limits);
+                match reader.decode() {
+                    Ok(image) => Some(image.into_rgba8()),
+                    Err(image::ImageError::Limits(error)) => {
+                        tracing::warn!(file = %name, %error, "background exceeds decoder limits; skipped");
+                        None
+                    }
+                    Err(_) => None,
+                }
+            })
+            .collect())
+    }
 }

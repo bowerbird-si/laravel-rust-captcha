@@ -45,12 +45,21 @@ pub enum Mode {
 }
 
 /// What a person is asked and what they must type.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Answer {
     /// The units drawn on the image, such as `["a", "b", "c"]` or the characters of `"12 + 7 = "`.
     pub drawn: Vec<String>,
     /// The expected answer before normalization: the units joined, or the sum.
     pub expected: String,
+}
+
+impl std::fmt::Debug for Answer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Answer")
+            .field("drawn_units", &self.drawn.len())
+            .field("expected_bytes", &self.expected.len())
+            .finish()
+    }
 }
 
 impl Answer {

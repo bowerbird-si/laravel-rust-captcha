@@ -169,7 +169,7 @@ tests = ["crates/captcha/src/render_tests.rs::lines_use_width_and_antialias_alon
 id = "captcha.config.line_color"
 upstream = "lineColor"
 status = "covered"
-tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
+tests = ["crates/captcha/src/color.rs::matches_intervention_image_4_3_2", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.angle"
@@ -187,7 +187,7 @@ tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipel
 id = "captcha.config.bg_color"
 upstream = "bgColor"
 status = "covered"
-tests = ["crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
+tests = ["crates/captcha/src/color.rs::matches_intervention_image_4_3_2", "crates/captcha/src/render_tests.rs::background_replaces_fill_and_pipeline_applies_filters_in_order", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.draw.contrast"
@@ -217,7 +217,7 @@ tests = ["crates/captcha/src/render_tests.rs::filters_match_gd", "crates/captcha
 id = "captcha.config.font_colors"
 upstream = "fontColors"
 status = "covered"
-tests = ["crates/captcha/src/render_tests.rs::seeded_profile_images"]
+tests = ["crates/captcha/src/color.rs::matches_intervention_image_4_3_2", "crates/captcha/src/render_tests.rs::seeded_profile_images"]
 
 [[ability]]
 id = "captcha.config.text_left_padding"

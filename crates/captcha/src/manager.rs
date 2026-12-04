@@ -9,15 +9,13 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
-use laravel_cache::rate_limit::Bucket;
 use rand::TryRngCore;
 use rand::rngs::OsRng;
 use serde::Serialize;
 use tokio::sync::Semaphore;
 
-use crate::assets::{self, AssetSet};
+use crate::assets::{AssetLoader, AssetSet};
 use crate::challenge::{self, Answer, Error, Mode, Record, Verdict};
 use crate::config::{Attempts, CaptchaConfig, Profile};
 use crate::render::{Image, RenderInput, Renderer};
@@ -89,17 +87,18 @@ impl CaptchaManager {
         config.validate()?;
         let keys = Keys::from_app_keys(app_key, previous_keys)
             .map_err(|error| crate::config::ConfigError(error.to_string()))?;
-        let fonts = Arc::new(assets::load_fonts(&config.fonts)?);
-        let backgrounds = Arc::new(assets::load_backgrounds(&config.backgrounds)?);
+        let mut loader = AssetLoader::default();
+        let fonts = Arc::new(loader.load_fonts(&config.fonts)?);
+        let backgrounds = Arc::new(loader.load_backgrounds(&config.backgrounds)?);
         let mut sets = HashMap::new();
         for (name, profile) in config.profiles.iter() {
             let set = AssetSet {
                 fonts: match &profile.fonts {
-                    Some(source) => Arc::new(assets::load_fonts(source)?),
+                    Some(source) => Arc::new(loader.load_fonts(source)?),
                     None => Arc::clone(&fonts),
                 },
                 backgrounds: match &profile.backgrounds {
-                    Some(source) => Arc::new(assets::load_backgrounds(source)?),
+                    Some(source) => Arc::new(loader.load_backgrounds(source)?),
                     None => Arc::clone(&backgrounds),
                 },
             };
@@ -131,21 +130,6 @@ impl CaptchaManager {
             .profiles
             .get(name)
             .ok_or_else(|| Error::UnknownProfile(name.to_owned()))
-    }
-
-    fn limit(per_minute: u32) -> Limit {
-        Limit::per(per_minute, Duration::from_secs(60))
-    }
-
-    /// Counts one image for this client; `TooManyImages` over the limit. PHP has no limit.
-    async fn admit(&self, client: IpAddr) -> Result<(), Error> {
-        let key = format!("captcha:issue:{client}");
-        let limit = Self::limit(self.config.throttle_per_minute);
-        let allowed = self
-            .store
-            .with(move || async move { Ok(rate_limit::attempt(&key, limit).await?.is_ok()) })
-            .await?;
-        if allowed { Ok(()) } else { Err(Error::TooManyImages) }
     }
 
     fn answer(&self, profile: &Profile) -> Result<Answer, Error> {
@@ -228,7 +212,7 @@ impl CaptchaManager {
     /// Unknown profile (404), too many images (429), busy renderer (503), or a store failure.
     pub async fn image(&self, session: &Session, client: IpAddr, name: &str) -> Result<IssuedImage, Error> {
         let profile = self.profile(name)?;
-        self.admit(client).await?;
+        self.store.admit_image(client, self.config.throttle_per_minute).await?;
         let answer = self.answer(profile)?;
         let image = self.render(name, profile, &answer).await?;
         let id = self.store(name, profile, Mode::Session, &answer).await?;
@@ -244,7 +228,7 @@ impl CaptchaManager {
     /// Unknown profile (404), too many images (429), busy renderer (503), or a store failure.
     pub async fn issue(&self, client: IpAddr, name: &str) -> Result<Challenge, Error> {
         let profile = self.profile(name)?;
-        self.admit(client).await?;
+        self.store.admit_image(client, self.config.throttle_per_minute).await?;
         let answer = self.answer(profile)?;
         let image = self.render(name, profile, &answer).await?;
         let key = self.store(name, profile, Mode::Keyed, &answer).await?;
@@ -271,10 +255,6 @@ impl CaptchaManager {
             return Ok(Verdict::Missing);
         };
         let session_id = session.id();
-        if self.store.current(&session_id, name).await?.as_deref() != Some(id.as_str()) {
-            session.forget(&marker(name));
-            return Ok(Verdict::Missing);
-        }
         let verdict = self.consume(client, &id, Some(&session_id), name, value).await?;
         if !matches!(verdict, Verdict::Wrong { .. } | Verdict::Throttled) {
             session.forget(&marker(name));
@@ -303,12 +283,22 @@ impl CaptchaManager {
         name: &str,
         value: &str,
     ) -> Result<Verdict, Error> {
-        let failures = Bucket::new(
-            &format!("captcha:fail:{name}:{client}"),
-            Self::limit(self.config.failure_limit_per_minute),
-        );
+        // Keep the copy bounded and preserve the over-limit verdict even when the
+        // byte boundary falls inside a multibyte character.
+        let end = (verifier::MAX_INPUT_BYTES + 1).min(value.len());
+        let input = match value.get(..end) {
+            Some(prefix) => prefix.to_owned(),
+            None => " ".repeat(end),
+        };
         self.store
-            .consume(id, session_id, name, self.keys.clone(), value.to_owned(), failures)
+            .consume(
+                id,
+                session_id,
+                name,
+                self.keys.clone(),
+                input,
+                (client, self.config.failure_limit_per_minute),
+            )
             .await
     }
 
@@ -343,8 +333,8 @@ impl CaptchaManager {
 
     /// An `<img>` tag for a profile's image. PHP: `captcha_img($config, $attrs)`, which didn't escape.
     ///
-    /// Attribute values are escaped, `src` is reserved, and only safe attribute names are kept (no `on*`
-    /// handlers, no `style`, no `srcset`). Without an `alt`, the tag gets `alt="captcha"`.
+    /// Attribute values are escaped, `src` is reserved, and only the supported presentation and accessibility
+    /// attributes are kept. Without an `alt`, the tag gets `alt="captcha"`.
     #[must_use]
     pub fn img<'a, I>(&self, name: &str, attrs: I) -> String
     where

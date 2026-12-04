@@ -360,6 +360,9 @@ impl Profile {
         if self.attempts == Attempts::Limited(0) {
             return err("attempts", "at least 1");
         }
+        if self.math && !matches!(self.attempts, Attempts::Limited(1..=3)) {
+            return err("attempts", "1 to 3 for math profiles, which have only 29 possible sums");
+        }
         if let Some(characters) = &self.characters {
             validate_characters(characters, &format!("captcha profile `{name}`: `characters`"))?;
         }
@@ -493,17 +496,17 @@ pub struct CaptchaConfig {
     pub disable: bool,
     /// The cache store that holds challenges (`CAPTCHA_STORE`); the default store when unset. It must be
     /// shared between processes in production. For database stores, use a writer-only connection.
-    /// Enable the crate's `database` feature to validate this at boot. SQLite needs its own file
+    /// Production requires the crate's `database` feature for database stores. SQLite needs its own file
     /// separate from the application's database.
     #[env("CAPTCHA_STORE")]
     pub store: Option<String>,
     /// The URL prefix of both routes (`CAPTCHA_PATH`, default `captcha`).
     #[env("CAPTCHA_PATH", default = "captcha")]
     pub path: String,
-    /// Image requests per minute per client, for both routes (`CAPTCHA_THROTTLE`, default 30).
+    /// Image requests per client per clock minute, for both routes (`CAPTCHA_THROTTLE`, default 30).
     #[env("CAPTCHA_THROTTLE", default = 30)]
     pub throttle_per_minute: u32,
-    /// Wrong answers per minute per client and profile (`CAPTCHA_FAILURE_LIMIT`, default 10).
+    /// Wrong answers per client and profile per clock minute (`CAPTCHA_FAILURE_LIMIT`, default 10).
     #[env("CAPTCHA_FAILURE_LIMIT", default = 10)]
     pub failure_limit_per_minute: u32,
     /// Images drawn at once; 0 means the number of CPUs (`CAPTCHA_MAX_RENDERS`).
@@ -513,6 +516,15 @@ pub struct CaptchaConfig {
     /// (`CAPTCHA_SINGLE_PROCESS`).
     #[env("CAPTCHA_SINGLE_PROCESS", default = false)]
     pub single_process: bool,
+    /// Trust a custom production store (`CAPTCHA_TRUST_STORE`). It must serve every process
+    /// from one authority and provide atomic `add`, `increment`, `decrement`, and `forget`
+    /// that reports whether it removed a live value.
+    #[env("CAPTCHA_TRUST_STORE", default = false)]
+    pub trust_store: bool,
+    /// Answer fields by dot path, protected from input middleware and old-input flashing.
+    /// `CAPTCHA_ANSWER_FIELDS` is comma-separated and defaults to `captcha`.
+    #[env("CAPTCHA_ANSWER_FIELDS", separator = ",", default = vec!["captcha".into()])]
+    pub answer_fields: Vec<String>,
     /// The form field that carries a keyed challenge's id (`CAPTCHA_KEY_FIELD`, default `captcha_key`).
     #[env("CAPTCHA_KEY_FIELD", default = "captcha_key")]
     pub key_field: String,
@@ -586,6 +598,25 @@ impl CaptchaConfig {
                 ));
             }
             profile.validate(name)?;
+            let max_answer_bytes = if profile.math {
+                // Both operands are positive and their largest sum is 39.
+                2
+            } else {
+                let max_unit_bytes = self
+                    .characters_for(profile)
+                    .units()
+                    .iter()
+                    .map(String::len)
+                    .max()
+                    .unwrap_or(0);
+                profile.length as usize * max_unit_bytes
+            };
+            if max_answer_bytes > crate::MAX_INPUT_BYTES {
+                return Err(ConfigError(format!(
+                    "captcha profile `{name}`: the longest answer is {max_answer_bytes} bytes, above the verifier's {}-byte limit",
+                    crate::MAX_INPUT_BYTES
+                )));
+            }
         }
         Ok(())
     }
