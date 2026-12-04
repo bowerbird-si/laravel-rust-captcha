@@ -64,12 +64,15 @@ fn memory(builder: ApplicationBuilder, store: impl Store) -> ApplicationBuilder 
 
 fn database(url: String, outer: String, table: String) -> ApplicationBuilder {
     builder().with_config(move |config, _| {
-        // A single SQLite writer makes blocked operations reproducible. Keep the two PostgreSQL
-        // pools small so the race measures checks rather than simultaneous connection startup.
+        // Keep the SQLite writer pool at one connection for the blocked-writer assertion.
+        // WAL and asynchronous writes keep the disposable cache fixture from waiting on disk flushes.
         let connection = if url.starts_with("sqlite:") {
-            database::ConnectionConfig::new(url).max_connections(1)
+            database::ConnectionConfig::new(url)
+                .max_connections(1)
+                .initialize("PRAGMA journal_mode = WAL")
+                .initialize("PRAGMA synchronous = OFF")
         } else {
-            // Crash recovery is outside this test. Avoid timing filesystem flushes on the test DB.
+            // Keep the pools small and avoid filesystem flushes on the disposable PostgreSQL fixture.
             database::ConnectionConfig::new(url)
                 .max_connections(2)
                 .initialize("SET synchronous_commit = off")
