@@ -15,6 +15,7 @@ First release, as an alpha: the API may still change before 1.0.
 - The `Captcha` validation rule in session and keyed mode, the `CaptchaManager` service, the helpers
   `src`, `img`, `issue`, `check` and `check_keyed`, and the MiniJinja functions `captcha_src`,
   `captcha_img` and `captcha_field`.
+- Colours as PHP's Intervention Image reads them: hex, `rgb()`, `hsl()` and named colours.
 - A renderer that follows PHP's GD drawing: filters match GD within one channel unit and glyph bounds
   within two pixels, checked against fixtures from the real package.
 - The PHP package's fonts and backgrounds, bundled with their licences (feature `bundled-assets`).
@@ -22,7 +23,13 @@ First release, as an alpha: the API may still change before 1.0.
 
 ### Security
 
-- Each challenge has a random id; answers are verified with a keyed HMAC and never stored or sent.
-- At most one pass per challenge under concurrent submissions, every comparison counted, and a hard cap
-  on wrong answers per client, tested on memory, SQLite, PostgreSQL and Redis.
-- Store operations run outside the caller's database transaction and fail closed.
+- Each challenge has a random id; answers are verified with a keyed HMAC and never stored, logged,
+  flashed as old input or sent.
+- At most one pass per challenge under concurrent submissions, with every comparison counted, tested on
+  memory, SQLite, PostgreSQL and Redis.
+- Image requests and wrong answers are limited per client per clock minute, counted on the challenge store.
+  Math profiles allow one to three attempts.
+- Store operations run outside the caller's database transaction and fail closed. Production refuses
+  stores that can't give one authority: `discard`, failover, process-local, replicated or unverified
+  database stores, and untrusted custom drivers.
+- `captcha_img` keeps only inert attributes. Input parsers were fuzzed; see `design/fuzzing.md`.
