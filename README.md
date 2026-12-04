@@ -103,6 +103,13 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 30 tests · 44 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
+## Contributing
+
+Every kind of contribution is welcome: bug reports, reproductions, failing tests, new PHP parity cases,
+docs fixes and features. Pull requests written with AI tools or by agents are welcome on the same terms
+as any other: `scripts/kit ci` passes, and the description says what was checked. See
+[CONTRIBUTING](CONTRIBUTING.md).
+
 ## Credits
 
 Based on [mews/captcha](https://github.com/mewebstudio/captcha) (MIT). The bundled backgrounds come from
