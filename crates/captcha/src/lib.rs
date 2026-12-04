@@ -15,6 +15,9 @@
 //!     .with_providers(|providers| {
 //!         providers.add(CaptchaServiceProvider::new());
 //!     })
+//!     .with_middleware(|middleware, config| {
+//!         CaptchaServiceProvider::configure_input(middleware, config, &[]);
+//!     })
 //!     .with_config(|config, _| {
 //!         config.section_mut::<CaptchaConfig>().profile("contact", Profile::default().length(5u32).size(180, 54));
 //!     });
@@ -22,7 +25,7 @@
 //!
 //! # Database cache stores
 //!
-//! In production, database cache stores require the `database` feature and a writer-only cache
+//! In production, database cache stores require `CAPTCHA_TRUST_STORE=true`, the `database` feature and a writer-only cache
 //! connection. SQLite needs its own file, even when the app uses a different connection name. See [Laravel's database cache replica reads](https://github.com/laravel/rust-framework/issues/847).
 //! Enable `database-sqlite` to turn on these checks and Laravel's SQLite driver together. Laravel 0.2
 //! requires at least one driver when its database feature is enabled. See [Laravel's driverless database build](https://github.com/laravel/rust-framework/issues/846).
@@ -33,6 +36,7 @@ mod color;
 mod config;
 mod html;
 mod http;
+mod input;
 mod manager;
 mod provider;
 mod render;

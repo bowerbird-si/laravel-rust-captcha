@@ -15,12 +15,18 @@ and validation rules, and adds one-time challenges that hold up under simultaneo
 laravel-rust-captcha = { git = "https://github.com/bowerbird-si/laravel-rust-captcha" }
 ```
 
-Register the provider in `src/app.rs`:
+Register the provider and configure the input exemptions in `src/app.rs`:
 
 ```rust
-Application::configure().with_providers(|providers| {
-    providers.add(laravel_rust_captcha::CaptchaServiceProvider::new());
-})
+use laravel_rust_captcha::CaptchaServiceProvider;
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(CaptchaServiceProvider::new());
+    })
+    .with_middleware(|middleware, config| {
+        CaptchaServiceProvider::configure_input(middleware, config, &[]);
+    })
 ```
 
 Show the image and an input in a MiniJinja form:
@@ -43,7 +49,8 @@ pub struct StoreTopic {
 }
 ```
 
-In production, set `CAPTCHA_STORE` to a cache store every process shares, such as Redis. The
+In production, set `CAPTCHA_STORE` to a cache store every process shares, such as Redis, and set
+`CAPTCHA_TRUST_STORE=true` after verifying the backend. The
 [guide](docs/index.md) covers profiles, keyed challenges for Inertia and APIs, testing and deployment.
 
 ## PHP parity
@@ -98,7 +105,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-64 tests · 44 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+68 tests · 44 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

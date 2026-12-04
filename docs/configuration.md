@@ -13,14 +13,14 @@ The captcha reads the `CaptchaConfig` section. Its keys follow PHP's `config/cap
 | `CAPTCHA_FAILURE_LIMIT` | `10` | At most this many wrong answers per client and profile per clock minute. |
 | `CAPTCHA_MAX_RENDERS` | CPU count | Images drawn at once. |
 | `CAPTCHA_SINGLE_PROCESS` | `false` | Accept the process-local `memory` store in production. |
-| `CAPTCHA_TRUST_STORE` | `false` | Accept a custom store in production after verifying atomic operations. See [Deployment](deployment.md). |
+| `CAPTCHA_TRUST_STORE` | `false` | Accept a non-memory store in production after verifying its backend and atomic operations. See [Deployment](deployment.md). |
 | `CAPTCHA_ANSWER_FIELDS` | `captcha` | Comma-separated answer field names. Use dot paths for nested fields, such as `contact.human_code`. |
 | `CAPTCHA_KEY_FIELD` | `captcha_key` | The form field that carries a keyed challenge's id. |
 
-The provider registers the answer fields and the key field with Laravel's old-input filter and
-input middleware exceptions. If a keyed rule uses a `.key_field(…)` override, include that field
-in `CAPTCHA_ANSWER_FIELDS`. If your application replaces `TrimStrings` or
-`ConvertEmptyStringsToNull`, include the captcha fields in the replacement's exception list.
+The provider registers the answer fields and key field with Laravel's old-input filter.
+Set the [input middleware exceptions](deployment.md#input-middleware) in your application's
+`with_middleware` callback. If a keyed rule uses a `.key_field(…)` override, include that field
+in `CAPTCHA_ANSWER_FIELDS`.
 
 ## Profiles
 

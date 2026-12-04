@@ -755,6 +755,31 @@ async fn production_requires_opt_in_for_a_custom_driver() {
     }
 }
 
+#[tokio::test]
+async fn production_requires_opt_in_for_a_factory_overriding_redis() {
+    for trusted in [false, true] {
+        let app = builder()
+            .with_config(move |config, _| {
+                config.app.env = laravel::config::app::Environment::Production;
+                config
+                    .cache
+                    .add_store(STORE, laravel::config::cache::RedisStore::default());
+                config.section_mut::<CaptchaConfig>().trust_store = trusted;
+            })
+            .with_services(|app| {
+                app.cache().extend("REDIS", |_, _| async { Ok(MemoryStore::default()) });
+            })
+            .create();
+        let boot = app.boot().await;
+        if trusted {
+            boot.unwrap();
+        } else {
+            let error = boot.unwrap_err();
+            assert!(error.to_string().contains("CAPTCHA_TRUST_STORE=true"), "{error}");
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn both_quotas_hold_under_fifty_concurrent_requests_with_a_discard_default() {
     let app = memory(builder(), MemoryStore::default())

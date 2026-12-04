@@ -189,3 +189,24 @@ fn boot_checks_the_longest_answer_against_the_effective_alphabet() {
     config.profile("long", long.math(true));
     boot(config).unwrap();
 }
+
+#[test]
+fn boot_measures_unicode_units_after_the_generation_case_mapping() {
+    let mut config = CaptchaConfig::default();
+    let boundary = Profile::default().length(32u32).characters(["İİaa"]);
+    config.profile("boundary", boundary.clone());
+    boot(config.clone()).unwrap();
+    let answer = crate::challenge::Answer::generate(&boundary, config.characters_for(&boundary)).unwrap();
+    assert_eq!(answer.expected.len(), crate::MAX_INPUT_BYTES);
+
+    let too_long = boundary.characters(["İİİ"]);
+    config.profile("boundary", too_long.clone());
+    let error = boot(config.clone()).unwrap_err();
+    assert!(error.to_string().contains("longest answer is 288 bytes"), "{error}");
+
+    let sensitive = too_long.sensitive(true);
+    config.profile("boundary", sensitive.clone());
+    boot(config.clone()).unwrap();
+    let answer = crate::challenge::Answer::generate(&sensitive, config.characters_for(&sensitive)).unwrap();
+    assert_eq!(answer.expected.len(), 192);
+}

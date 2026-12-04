@@ -18,9 +18,14 @@ with application throttling and offer an accessible alternative.
   the live record atomically before its deadline. Limited profiles count an attempt before comparing.
   Math profiles allow at most three attempts against 29 possible sums.
 - **Store integrity.** Route reads and writes to one authoritative store outside the caller's
-  transaction. Refuse failover and discard stores. Production permits Redis, a checked writer-only
-  database store, explicitly single-process memory or an explicitly trusted custom driver. Detect
-  SQLite file aliases at boot. Store faults and deadline expiry fail the check.
+  transaction. Refuse failover and discard stores. Production requires explicit trust for shared
+  stores, a checked writer-only connection for database stores, and explicit single-process mode for
+  memory. Detect SQLite file aliases at boot. Store faults and deadline expiry fail the check.
+  For standalone Redis, Laravel's redis-rs `ConnectionManager` retries connecting up to three
+  times and returns a dropped command's error without replaying it. A lost reply to a claim
+  (`forget`) or refund (`decrement`) fails the check closed. The reservation is marked returned
+  before the decrement, so it is never refunded twice.
+  [Laravel Redis connection setup](https://github.com/laravel/rust-framework/blob/9d3d535fdf1b9b3a15ec7de65dffc001a37581f1/crates/redis/src/redis/connection.rs#L573-L606).
 - **Quota integrity.** Keep both counters on the challenge store. A fixed window admits at most N
   images per client and N wrong answers per client and profile per clock minute. Reserve before
   reading even the session pointer. Return each reservation at most once. Keep it on a wrong answer

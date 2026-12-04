@@ -6,7 +6,7 @@ use rand::TryRngCore;
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Characters, Profile};
+use crate::config::{Characters, Profile, answer_unit};
 
 /// A fresh challenge id: 128 random bits from the OS, as 22 URL-safe base64 characters.
 pub(crate) fn new_id() -> Result<String, Error> {
@@ -92,11 +92,7 @@ impl Answer {
         let drawn: Vec<String> = (0..profile.length)
             .map(|_| {
                 let unit = &units[random_below(alphabet_size)? as usize];
-                Ok(if profile.sensitive {
-                    unit.clone()
-                } else {
-                    unit.chars().flat_map(char::to_lowercase).collect()
-                })
+                Ok(answer_unit(unit, profile.sensitive).into_owned())
             })
             .collect::<Result<_, Error>>()?;
         Ok(Self {

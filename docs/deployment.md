@@ -1,5 +1,23 @@
 # Deployment
 
+## Input middleware
+
+Set the exceptions for both input normalizers in the application's final `with_middleware` callback.
+Include the fields other providers need alongside the captcha's configured answer and key fields.
+
+```rust
+use laravel_rust_captcha::CaptchaServiceProvider;
+
+Application::configure().with_middleware(|middleware, config| {
+    CaptchaServiceProvider::configure_input(middleware, config, &["password_confirmation"]);
+});
+```
+
+If trimming and empty-to-null conversion need different app exceptions, supply their lists
+separately with `TrimStrings::except` and `ConvertEmptyStringsToNull::except`. Include the captcha
+fields in both. The app checks the global replacements at boot. Apply the same exceptions to any
+additional normalizers you install in other parts of the stack.
+
 ## The challenge store
 
 Challenges live in a cache store (`CAPTCHA_STORE`, or the default store). Every process that serves your
@@ -8,15 +26,17 @@ app must see the same store, or an answer can be checked against a process that 
 
 | Store | In production |
 | --- | --- |
-| `redis` | Recommended. |
-| `database` (Postgres, MySQL) | Enable the captcha crate's `database` feature and use a writer-only connection. Checks use another pooled connection, outside your transaction. |
-| `database` (SQLite) | Enable `database` if the app already enables Laravel's SQLite driver, or use `database-sqlite` to enable both. Give the captcha store a separate file. Boot compares the effective filenames, including across connection aliases. |
+| `redis` | Recommended. Requires `CAPTCHA_TRUST_STORE=true`. |
+| `database` (Postgres, MySQL) | Requires `CAPTCHA_TRUST_STORE=true`. Enable the captcha crate's `database` feature and use a writer-only connection. Checks use another pooled connection, outside your transaction. |
+| `database` (SQLite) | Requires `CAPTCHA_TRUST_STORE=true`. Enable `database` if the app already enables Laravel's SQLite driver, or use `database-sqlite` to enable both. Give the captcha store a separate file. Boot compares the effective filenames, including across connection aliases. |
 | Custom | Requires `CAPTCHA_TRUST_STORE=true`. The driver must provide atomic `add`, `increment`, `decrement` and `forget`. `forget` must report whether it removed a live value. |
 | `memory` | Refused, unless `CAPTCHA_SINGLE_PROCESS=true`: each process has its own memory. |
 | `failover` | Refused: it can answer different operations from different stores. |
 | `discard` | Refused: it keeps nothing, so every check would fail. |
 
-The app stops at boot with an explanation when the store is refused.
+Laravel for Rust 0.2 lets an app replace a driver factory under a built-in name. Verify that the
+resolved backend is shared and provides the atomic operations above before setting
+`CAPTCHA_TRUST_STORE=true` for any production shared store. The app stops at boot if the store is refused.
 
 ## Transactions
 

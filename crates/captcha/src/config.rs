@@ -4,6 +4,7 @@
 //! ([`Profile::default`]) and overrides what it sets, as PHP's `configure()` does. The five shipped
 //! profiles (`default`, `flat`, `mini`, `inverse`, `math`) have PHP's values.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -68,6 +69,15 @@ impl<S: Into<String>, const N: usize> From<[S; N]> for Characters {
 impl From<&str> for Characters {
     fn from(chars: &str) -> Self {
         Self::from_chars(chars)
+    }
+}
+
+/// Apply the same per-unit case mapping for generation and the answer-size guard.
+pub(crate) fn answer_unit(unit: &str, sensitive: bool) -> Cow<'_, str> {
+    if sensitive {
+        Cow::Borrowed(unit)
+    } else {
+        Cow::Owned(unit.chars().flat_map(char::to_lowercase).collect())
     }
 }
 
@@ -516,7 +526,8 @@ pub struct CaptchaConfig {
     /// (`CAPTCHA_SINGLE_PROCESS`).
     #[env("CAPTCHA_SINGLE_PROCESS", default = false)]
     pub single_process: bool,
-    /// Trust a custom production store (`CAPTCHA_TRUST_STORE`). It must serve every process
+    /// Trust the resolved backend of a production store (`CAPTCHA_TRUST_STORE`). Required for
+    /// every non-memory store. The backend must serve every process
     /// from one authority and provide atomic `add`, `increment`, `decrement`, and `forget`
     /// that reports whether it removed a live value.
     #[env("CAPTCHA_TRUST_STORE", default = false)]
@@ -606,7 +617,7 @@ impl CaptchaConfig {
                     .characters_for(profile)
                     .units()
                     .iter()
-                    .map(String::len)
+                    .map(|unit| answer_unit(unit, profile.sensitive).len())
                     .max()
                     .unwrap_or(0);
                 profile.length as usize * max_unit_bytes

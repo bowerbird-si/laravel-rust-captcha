@@ -9,7 +9,7 @@ Until the first crates.io release, add the crate from Git:
 laravel-rust-captcha = { git = "https://github.com/bowerbird-si/laravel-rust-captcha" }
 ```
 
-Register the provider in `src/app.rs`:
+Register the provider and configure the input exemptions in `src/app.rs`:
 
 ```rust
 use laravel_rust_captcha::CaptchaServiceProvider;
@@ -17,6 +17,9 @@ use laravel_rust_captcha::CaptchaServiceProvider;
 Application::configure()
     .with_providers(|providers| {
         providers.add(CaptchaServiceProvider::new());
+    })
+    .with_middleware(|middleware, config| {
+        CaptchaServiceProvider::configure_input(middleware, config, &[]);
     })
 ```
 

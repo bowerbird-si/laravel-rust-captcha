@@ -40,10 +40,11 @@ The challenge store admits at most N images per client per clock minute across p
 N wrong answers per client and profile per clock minute. Both counters use atomic increments in
 fixed windows. See [Deployment](deployment.md) for the settings and operational limits.
 
-The rule applies the 256-byte answer limit to the string it receives. The provider exempts configured
-answer and key fields from the default Laravel input middleware, so the limit on an exempt answer
-applies before whitespace normalization. Laravel can trim unregistered fields or turn empty strings
-into null first. A missing or blank submission rejected by the rule spends no attempt. A value
+The rule applies the 256-byte answer limit to the string it receives. Configure the answer and key
+exemptions alongside other providers' exceptions in the application's final
+[`with_middleware` callback](deployment.md#input-middleware). The app checks the global replacements
+at boot. On an exempt answer, the limit applies before whitespace normalization.
+Laravel can trim unregistered fields or turn empty strings into null first. A missing or blank submission rejected by the rule spends no attempt. A value
 that exceeds 256 bytes counts as a wrong answer if a live challenge is checked.
 
 Math challenges offer low guessing resistance. There are only 29 possible sums, and boot requires

@@ -7,9 +7,11 @@ use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use laravel::http::middleware::{ConvertEmptyStringsToNull, PreventRequestForgery, TrimStrings};
+use laravel::http::{MiddlewareConfig, layer};
 use laravel::session::StartSession;
 
 use crate::config::CaptchaConfig;
+use crate::input::{CheckInput, InputProbe};
 use crate::manager::CaptchaManager;
 use crate::render::{DefaultRenderer, Renderer};
 
@@ -20,9 +22,13 @@ use crate::render::{DefaultRenderer, Renderer};
 /// use laravel::Application;
 /// use laravel_rust_captcha::CaptchaServiceProvider;
 ///
-/// let _builder = Application::configure().with_providers(|providers| {
-///     providers.add(CaptchaServiceProvider::new());
-/// });
+/// let _builder = Application::configure()
+///     .with_providers(|providers| {
+///         providers.add(CaptchaServiceProvider::new());
+///     })
+///     .with_middleware(|middleware, config| {
+///         CaptchaServiceProvider::configure_input(middleware, config, &[]);
+///     });
 /// ```
 #[derive(Clone, Default)]
 pub struct CaptchaServiceProvider {
@@ -42,6 +48,30 @@ impl CaptchaServiceProvider {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Sets the application's input middleware exemptions, including configured captcha fields.
+    ///
+    /// Call from `with_middleware` and include the app's own exceptions in `additional_fields`.
+    /// PHP: the input middleware's `except` lists.
+    ///
+    /// ```
+    /// # use laravel_rust_captcha::CaptchaServiceProvider;
+    /// laravel::Application::configure().with_middleware(|middleware, config| {
+    ///     CaptchaServiceProvider::configure_input(middleware, config, &["password_confirmation"]);
+    /// });
+    /// ```
+    pub fn configure_input(middleware: &mut MiddlewareConfig, config: &Config, additional_fields: &[&str]) {
+        let captcha = config.section::<CaptchaConfig>();
+        let protected = captcha
+            .answer_fields
+            .iter()
+            .chain([&captcha.key_field])
+            .map(String::as_str);
+        let fields = protected.chain(additional_fields.iter().copied());
+        middleware
+            .replace(TrimStrings::except(fields.clone()))
+            .replace(ConvertEmptyStringsToNull::except(fields));
     }
 
     /// Draws images with another renderer. PHP: binding your own `ImageManager`.
@@ -75,11 +105,11 @@ impl ServiceProvider for CaptchaServiceProvider {
 
         let captcha = app.config().section::<CaptchaConfig>().clone();
         let protected_fields = captcha.answer_fields.iter().chain([&captcha.key_field]);
-        app.errors().dont_flash(protected_fields.clone().cloned());
-        app.middleware()
-            .replace(TrimStrings::except(protected_fields.clone().cloned()))
-            .replace(ConvertEmptyStringsToNull::except(protected_fields.cloned()));
+        app.errors().dont_flash(protected_fields.cloned());
         if !captcha.disable {
+            let probe = InputProbe::default();
+            app.instance(probe.clone());
+            app.middleware().prepend(layer(probe)).append(CheckInput);
             let path = captcha.path.trim_matches('/').to_owned();
             app.routing().web(move |route| {
                 route
@@ -102,7 +132,14 @@ impl ServiceProvider for CaptchaServiceProvider {
         let config = app.config();
         let captcha = config.section::<CaptchaConfig>();
         app.resolve::<CaptchaManager>().await?;
-        check_stores(app, captcha).await
+        check_stores(app, captcha).await?;
+        if !captcha.disable {
+            app.resolve::<InputProbe>()
+                .await?
+                .check(captcha, &config.app.url)
+                .await?;
+        }
+        Ok(())
     }
 }
 
@@ -153,16 +190,16 @@ async fn check_stores(app: &Container, captcha: &CaptchaConfig) -> laravel::Resu
                 format!("enable laravel-rust-captcha's `database` feature to use captcha store `{name}` in production"),
             ));
         }
-        StoreConfig::Memory | StoreConfig::Redis(_) | StoreConfig::Database(_) => {}
-        _ if production && !captcha.trust_store => {
-            return Err(laravel::abort_with(
-                500,
-                format!(
-                    "the captcha store `{name}` uses a custom driver; set CAPTCHA_TRUST_STORE=true only after verifying its atomic operations"
-                ),
-            ));
-        }
         _ => {}
+    }
+    // Laravel 0.2 exposes neither the resolved backend's identity nor registered driver overrides.
+    if production && !matches!(store, StoreConfig::Memory) && !captcha.trust_store {
+        return Err(laravel::abort_with(
+            500,
+            format!(
+                "the captcha store `{name}` requires CAPTCHA_TRUST_STORE=true in production; verify the resolved store's atomic operations before opting in"
+            ),
+        ));
     }
     Ok(())
 }

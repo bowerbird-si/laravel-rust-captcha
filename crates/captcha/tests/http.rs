@@ -7,6 +7,9 @@
 
 use std::net::Ipv4Addr;
 
+use laravel::container::Registrar;
+use laravel::foundation::ServiceProvider;
+use laravel::http::middleware::{ConvertEmptyStringsToNull, TrimStrings};
 use laravel::http::{Json, Method, Request, StatusCode};
 use laravel::testing::{TestResponse, prelude::*};
 use laravel::validation::{Rule, Rules, ValidatesRequest};
@@ -438,6 +441,82 @@ async fn the_utf8_replacement_character_is_invalid_in_every_alphabet() {
         assert!(testing::seed_keyed("default", "right\u{fffd}").await.is_err());
     })
     .await;
+}
+
+struct PasswordConfirmationProvider;
+
+impl ServiceProvider for PasswordConfirmationProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.middleware()
+            .replace(TrimStrings::except(["password_confirmation"]))
+            .replace(ConvertEmptyStringsToNull::except(["password_confirmation"]));
+    }
+}
+
+#[tokio::test]
+async fn the_final_input_exemptions_are_checked_in_both_provider_orders() {
+    for captcha_first in [false, true] {
+        let builder = || {
+            support::base_builder().with_providers(|providers| {
+                if captcha_first {
+                    providers.add(CaptchaServiceProvider::new());
+                    providers.add(PasswordConfirmationProvider);
+                } else {
+                    providers.add(PasswordConfirmationProvider);
+                    providers.add(CaptchaServiceProvider::new());
+                }
+            })
+        };
+
+        let missing = builder().create();
+        let error = missing.boot().await.unwrap_err();
+        assert!(
+            error.to_string().contains("exempt its answer and key fields"),
+            "{error}"
+        );
+
+        let composed = builder()
+            .with_middleware(|middleware, config| {
+                CaptchaServiceProvider::configure_input(middleware, config, &["password_confirmation"]);
+            })
+            .with_routing(|routes, _| {
+                routes.routes(|route| {
+                    route.post("/input", |input: Json<serde_json::Value>| async { input });
+                });
+            })
+            .create();
+
+        composed
+            .post("/input")
+            .json(json!({
+                "captcha": "  code  ",
+                "captcha_key": "",
+                "password_confirmation": "",
+                "other": "  trimmed  ",
+            }))
+            .await
+            .assert_ok()
+            .assert_exact_json(json!({
+                "captcha": "  code  ",
+                "captcha_key": "",
+                "password_confirmation": "",
+                "other": "trimmed",
+            }));
+    }
+}
+
+#[tokio::test]
+async fn boot_rejects_an_app_middleware_override_that_drops_the_captcha_exemptions() {
+    let app = support::app_builder(CaptchaServiceProvider::new())
+        .with_middleware(|middleware, _| {
+            middleware.replace(ConvertEmptyStringsToNull::except(["password_confirmation"]));
+        })
+        .create();
+    let error = app.boot().await.unwrap_err();
+    assert!(
+        error.to_string().contains("exempt its answer and key fields"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
