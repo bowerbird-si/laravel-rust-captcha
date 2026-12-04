@@ -7,7 +7,7 @@ Self-hosted image captcha for Laravel for Rust, a Rust-first port of the PHP pac
 The plan is the Linear document "Captcha: plan" (project P-GIN-20, parent issue GIN-3145). It holds the
 coverage matrix, the design shared with the Go port (GIN-3146) and the intended differences from PHP.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/438004bc3f8ab3e1395499a4501f2eafda99d001/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/51353e5370ec8d5e2ecb491a7a71fe1b0908e44c/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 

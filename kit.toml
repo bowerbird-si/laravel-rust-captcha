@@ -3,7 +3,7 @@
 
 [kit]
 version = "0.1.0"
-commit = "438004bc3f8ab3e1395499a4501f2eafda99d001"
+commit = "51353e5370ec8d5e2ecb491a7a71fe1b0908e44c"
 
 [package]
 name = "laravel-rust-captcha"
