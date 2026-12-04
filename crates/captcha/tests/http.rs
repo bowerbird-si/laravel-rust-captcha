@@ -5,6 +5,8 @@
     reason = "integration test helpers fail on invalid setup"
 )]
 
+use std::net::Ipv4Addr;
+
 use laravel::http::{Json, Method, Request, StatusCode};
 use laravel::testing::{TestResponse, prelude::*};
 use laravel::validation::{Rule, Rules, ValidatesRequest};
@@ -235,6 +237,42 @@ async fn src_uses_the_profile_and_a_cache_busting_suffix() {
     assert_eq!(path, prefix);
     assert_eq!(suffix.len(), 8);
     assert!(suffix.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+}
+
+#[tokio::test]
+async fn container_service_and_helpers_provide_the_facade_operations() {
+    let app = app(|_| {});
+    app.scope(async || {
+        let client = Ipv4Addr::LOCALHOST.into();
+        let manager = laravel::resolve::<CaptchaManager>().await.unwrap();
+
+        assert!(laravel_rust_captcha::src("default").contains("/captcha/default?"));
+        let img = laravel_rust_captcha::img("default", [("alt", "Enter the code")]);
+        assert!(img.starts_with("<img src=\""));
+        assert!(img.contains("/captcha/default?"));
+        assert!(img.contains("alt=\"Enter the code\""));
+
+        let issued = manager.issue(client, "default").await.unwrap();
+        assert!(!issued.key.is_empty());
+        assert!(issued.img.starts_with("data:image/jpeg;base64,"));
+
+        let seeded = testing::seed_keyed("default", "example answer").await.unwrap();
+        assert_eq!(
+            manager
+                .check_keyed(client, &seeded, "default", "example answer")
+                .await
+                .unwrap(),
+            Verdict::Passed
+        );
+        assert_eq!(
+            manager
+                .check_keyed(client, &seeded, "default", "example answer")
+                .await
+                .unwrap(),
+            Verdict::Missing
+        );
+    })
+    .await;
 }
 
 #[tokio::test]

@@ -34,7 +34,7 @@ count = 44
 source = "self"
 
 [parity]
-level = "core"
+level = "full"
 verified = 2026-12-04
 
 # The PHP fixtures describe the oracle. A parity claim also needs a port that exercises them.
@@ -511,7 +511,8 @@ core = true
 [[ability]]
 id = "captcha.facade.alias"
 upstream = "Captcha facade alias"
-status = "planned"
+status = "covered"
+tests = ["crates/captcha/tests/http.rs::container_service_and_helpers_provide_the_facade_operations"]
 
 [[ability]]
 id = "captcha.rule.captcha"
