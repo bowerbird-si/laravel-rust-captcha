@@ -15,11 +15,20 @@ First release, as an alpha: the API may still change before 1.0.
 - The `Captcha` validation rule in session and keyed mode, the `CaptchaManager` service, the helpers
   `src`, `img`, `issue`, `check` and `check_keyed`, and the MiniJinja functions `captcha_src`,
   `captcha_img` and `captcha_field`.
+- Unicode answers are measured after case mapping, at boot and when generated.
 - Colours as PHP's Intervention Image reads them: hex, `rgb()`, `hsl()` and named colours.
 - A renderer that follows PHP's GD drawing: filters match GD within one channel unit and glyph bounds
   within two pixels, checked against fixtures from the real package.
 - The PHP package's fonts and backgrounds, bundled with their licences (feature `bundled-assets`).
 - Test helpers: `testing::fix_answers`, `seed` and `seed_keyed`.
+
+### Setup
+
+- Register `CaptchaServiceProvider`, and call `CaptchaServiceProvider::configure_input` in
+  `with_middleware`, so the answer and key fields keep their raw values.
+- In production, point `CAPTCHA_STORE` at a shared store and set `CAPTCHA_TRUST_STORE=true` once its
+  backend is verified. Laravel for Rust 0.2 can't tell the package which implementation backs a store
+  (laravel/rust-framework#869).
 
 ### Security
 
