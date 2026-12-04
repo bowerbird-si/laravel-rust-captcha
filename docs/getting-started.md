@@ -1,12 +1,13 @@
 # Getting started
 
+Install the crate, register its provider and protect your first form with an image captcha.
+
 ## Install
 
-Until the first crates.io release, add the crate from Git:
+Add the crate:
 
-```toml
-[dependencies]
-laravel-rust-captcha = { git = "https://github.com/bowerbird-si/laravel-rust-captcha" }
+```sh
+cargo add laravel-rust-captcha
 ```
 
 Register the provider and configure the input exemptions in `src/app.rs`:

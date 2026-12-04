@@ -10,9 +10,8 @@ and validation rules, and adds one-time challenges that hold up under simultaneo
 
 ## Quick start
 
-```toml
-[dependencies]
-laravel-rust-captcha = { git = "https://github.com/bowerbird-si/laravel-rust-captcha" }
+```sh
+cargo add laravel-rust-captcha
 ```
 
 Register the provider and configure the input exemptions in `src/app.rs`:

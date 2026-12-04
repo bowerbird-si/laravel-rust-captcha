@@ -1,0 +1,54 @@
+# The package's home page on oss.bowerbird.si (the docs site reads it at a pinned commit). The docs overview is
+# docs/index.md. Keep the claims in step with the README; every example here is checked against it.
+
+tagline = "mews/captcha's image captcha, in Laravel for Rust."
+lead = "A self-hosted image captcha with mews/captcha's profiles, routes, helpers and validation rules. Nothing is sent to Google or Cloudflare, and each challenge passes at most once, even when two submissions arrive together."
+install = "cargo add laravel-rust-captcha"
+
+[[feature]]
+title = "PHP is the oracle"
+text = "The real mews/captcha 3.5.1 runs 44 scenarios in a pinned PHP image. Every ability in `parity.toml` is covered by a test or listed as a deliberate difference with its reason."
+
+[[feature]]
+title = "One pass per challenge"
+text = "Answers are verified with a keyed HMAC and never stored or sent. A correct answer passes only for the check that removes the challenge, tested on memory, SQLite, PostgreSQL and Redis."
+
+[[feature]]
+title = "Session and keyed modes"
+text = "`Captcha::session()` checks the image the visitor last loaded, as in PHP. `Captcha::keyed()` takes the challenge id from a form field, for Inertia, APIs and pages with several captchas."
+
+[[feature]]
+title = "Images like PHP's"
+text = "Profiles with every PHP setting, the PHP package's fonts and backgrounds, math captchas, and filters that match GD within one colour unit."
+
+[[example]]
+title = "A protected form"
+text = "Register the provider, show the image, and validate the answer with the `Captcha` rule."
+lang = "rust"
+code = """
+use laravel_rust_captcha::{Captcha, CaptchaServiceProvider};
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(CaptchaServiceProvider::new());
+    })
+    .with_middleware(|middleware, config| {
+        CaptchaServiceProvider::configure_input(middleware, config, &[]);
+    });
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct StoreTopic {
+    #[validate(required, Captcha::session())]
+    captcha: String,
+}
+"""
+
+[[example]]
+title = "In a MiniJinja view"
+text = "The image URL changes on every render, so a refreshed form gets a new challenge."
+lang = "jinja"
+code = """
+<img src="{{ captcha_src() }}" alt="captcha">
+<input type="text" name="captcha" autocomplete="off">
+"""
