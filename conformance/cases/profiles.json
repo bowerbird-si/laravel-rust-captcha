@@ -1,0 +1,123 @@
+{
+  "group": "profiles",
+  "cases": [
+    {
+      "id": "unknown_profile_class_defaults",
+      "description": "An unknown profile serves the class defaults (120x36, 5 characters).",
+      "steps": [
+        {
+          "op": "request",
+          "method": "GET",
+          "path": "/captcha/nope"
+        },
+        {
+          "op": "image_size"
+        },
+        {
+          "op": "issue",
+          "via": "image",
+          "profile": "nope",
+          "as": "a"
+        },
+        {
+          "op": "answer_length",
+          "value": {
+            "from": "a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "length_zero_errors",
+      "description": "Length 0 makes the image route fail (division by zero in the layout).",
+      "config": {
+        "captcha.zero": {
+          "length": 0
+        }
+      },
+      "steps": [
+        {
+          "op": "request",
+          "method": "GET",
+          "path": "/captcha/zero"
+        }
+      ]
+    },
+    {
+      "id": "math_length_5_overflows",
+      "description": "A math profile with length 5 lays out 9 characters with a step of (width - padding) / 5, so the last ones fall outside the image.",
+      "config": {
+        "captcha.m5": {
+          "math": true,
+          "length": 5
+        }
+      },
+      "steps": [
+        {
+          "op": "issue",
+          "via": "image",
+          "profile": "m5",
+          "as": "a"
+        },
+        {
+          "op": "answer_length",
+          "value": {
+            "from": "a"
+          }
+        },
+        {
+          "op": "layout",
+          "profile": "m5"
+        }
+      ]
+    },
+    {
+      "id": "facade_profile_leak",
+      "description": "The facade keeps its instance, so a second profile inherits keys the first one set.",
+      "steps": [
+        {
+          "op": "facade_create",
+          "profile": "flat"
+        },
+        {
+          "op": "facade_create",
+          "profile": "mini"
+        },
+        {
+          "op": "facade_prop",
+          "name": "fontColors"
+        },
+        {
+          "op": "facade_prop",
+          "name": "lines"
+        }
+      ]
+    },
+    {
+      "id": "profile_fonts_list",
+      "description": "A profile key fonts (a list of paths) replaces the enumerated fonts; fontsDirectory in a profile does nothing.",
+      "config": {
+        "captcha.f1": {
+          "fonts": [
+            "{assets}/fonts/Roboto_regular.ttf"
+          ]
+        },
+        "captcha.f2": {
+          "fontsDirectory": "/nonexistent"
+        }
+      },
+      "steps": [
+        {
+          "op": "request",
+          "method": "GET",
+          "path": "/captcha/f1"
+        },
+        {
+          "op": "request",
+          "method": "GET",
+          "path": "/captcha/f2"
+        }
+      ]
+    }
+  ]
+}

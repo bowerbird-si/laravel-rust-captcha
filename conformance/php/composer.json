@@ -1,0 +1,23 @@
+{
+    "name": "bowerbird-si/laravel-rust-captcha-conformance",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "ext-gd": "*",
+        "laravel/framework": "13.45.0",
+        "mews/captcha": "3.5.1",
+        "intervention/image": "4.3.2",
+        "orchestra/testbench": "^11.0"
+    },
+    "config": {
+        "sort-packages": true,
+        "platform-check": false
+    },
+    "description": "Generates the PHP parity fixtures for laravel-rust-captcha (and its Go sibling) from mews/captcha itself.",
+    "autoload-dev": {
+        "psr-4": {
+            "Conformance\\": "tests/"
+        }
+    }
+}
