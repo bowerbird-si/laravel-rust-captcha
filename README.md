@@ -6,7 +6,47 @@
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 <!-- /kit:badges -->
 
-Image captcha for Laravel for Rust, based on mews/captcha 3.5.1. Community package, not affiliated with Laravel. Work in progress.
+A port of [mews/captcha](https://github.com/mewebstudio/captcha) 3.5 to Laravel for Rust: a self-hosted
+image captcha. Nothing is sent to Google or Cloudflare. It keeps mews/captcha's profiles, routes, helpers
+and validation rules, and adds one-time challenges that hold up under simultaneous submissions.
+
+## Quick start
+
+```toml
+[dependencies]
+laravel-rust-captcha = { git = "https://github.com/bowerbird-si/laravel-rust-captcha" }
+```
+
+Register the provider in `src/app.rs`:
+
+```rust
+Application::configure().with_providers(|providers| {
+    providers.add(laravel_rust_captcha::CaptchaServiceProvider::new());
+})
+```
+
+Show the image and an input in a MiniJinja form:
+
+```html
+<img src="{{ captcha_src() }}" alt="captcha">
+<input type="text" name="captcha" autocomplete="off">
+```
+
+Validate the answer:
+
+```rust
+use laravel_rust_captcha::Captcha;
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct StoreTopic {
+    #[validate(required, Captcha::session())]
+    captcha: String,
+}
+```
+
+In production, set `CAPTCHA_STORE` to a cache store every process shares, such as Redis. The
+[guide](docs/index.md) covers profiles, keyed challenges for Inertia and APIs, testing and deployment.
 
 ## PHP parity
 
@@ -24,14 +64,32 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 
 ## Differences from PHP
 
-These are design decisions for the port. The crate is still a skeleton.
+Each difference has a reason; [Migrating from PHP](docs/migrating-from-php.md) lists all of them.
 
-- Keyed challenges use random identifiers and a server-side HMAC verifier. The PHP `encrypt` setting is ignored. Answers come from the OS random generator.
-- The store is authoritative for challenges. The session holds a marker per profile and the keyed route runs without session middleware. Checks bind the challenge to its profile, count attempts atomically and allow at most one pass. The store must have one authority. SQLite needs its own file. A profile can omit its deadline, with both modes still subject to a retention limit.
-- Both routes throttle issuance and set `Cache-Control: no-store`. `HEAD` issues no challenge. Unknown profiles return 404, and settings are resolved fresh for each profile.
-- The renderer honors `quality`, splits string alphabets by character and spaces glyphs according to the drawn text length when it differs from `length`. Profile bounds, including the minimum length of one, are enforced at startup. The `driver` setting is ignored. A custom renderer can be supplied through the `Renderer` trait.
-- The image helper escapes values and restricts attribute names. Checks trim surrounding ASCII whitespace. Rules reject blank answers and accept `0` when correct. The default field message is "The :attribute is incorrect."
-- Register the service provider explicitly. Configure it through Rust defaults or PHP-shaped JSON. Lumen routing and PHP output buffer cleanup have no Rust equivalent.
+- **Keyed challenges** get a random id. mews/captcha's API key was a bcrypt hash of the answer, which a
+  client could check guesses against. Answers are verified with HMAC-SHA256 under a key derived from
+  `APP_KEY`; the answer itself is never stored or sent, and `encrypt` is ignored.
+- **One pass per challenge.** A correct answer passes only for the check that removes the challenge, so
+  two simultaneous submissions can't both pass. Every comparison counts against the attempt limit, and
+  wrong answers per client are capped.
+- **Sessions.** The challenge store, not the session cookie, decides which image is current, per
+  profile. Issuing through the JSON route doesn't touch the session.
+- **Profiles.** A rule checks one profile (`default` unless named), so an easier profile can't pass a
+  stricter form. An unknown profile is a 404.
+- **The rule fails closed:** a blank answer fails even without `required`, and the answer `"0"` passes.
+  The default message is "The :attribute is incorrect.".
+- **Images:** `quality` is honoured (PHP always used 75), string alphabets split by character, math
+  text is spaced by its own length, `HEAD` issues nothing, and responses carry `Cache-Control: no-store`.
+- **Limits:** image requests and wrong answers are throttled per client, renders are bounded, and
+  out-of-range settings stop the app at boot.
+- **`captcha_img`** escapes attribute values and drops unsafe attributes.
+- No Lumen routes and no `driver` setting: there is one built-in renderer, which an app can replace.
+
+## Installation and configuration
+
+Profiles, alphabets, fonts, deadlines and attempts are set in `src/app.rs`, or loaded from a JSON export
+of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
+[Deployment](docs/deployment.md).
 
 ## Compatibility
 
@@ -47,8 +105,12 @@ These are design decisions for the port. The crate is still a skeleton.
 
 ## Credits
 
-Based on [mews/captcha](https://github.com/mewebstudio/captcha). Its licence is in [NOTICE](NOTICE).
+Based on [mews/captcha](https://github.com/mewebstudio/captcha) (MIT). The bundled backgrounds come from
+mews/captcha. The bundled fonts keep their own licences: ABeeZee, Asap and Khand (SIL Open Font License
+1.1), Open Sans and Roboto (Apache License 2.0), Ubuntu (Ubuntu Font Licence 1.0). The notices are in
+[NOTICE](NOTICE).
 
 ## Status and licence
 
-Active development. MIT licensed under [LICENSE](LICENSE).
+Active development, not yet released. Community package, not affiliated with Laravel. MIT licensed, see
+[LICENSE](LICENSE).
