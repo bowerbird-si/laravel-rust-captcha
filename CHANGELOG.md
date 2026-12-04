@@ -1,9 +1,28 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-04
 
-- Repository, crate skeleton and CI.
-- Adopted the package kit and marked verifier design vectors in the PHP fixture manifest.
-- **Breaking:** Configure captcha input exceptions in the application's `with_middleware` callback.
-  Production non-memory stores now require `CAPTCHA_TRUST_STORE=true`.
-- Check generated answer lengths after Unicode case mapping.
+First release, as an alpha: the API may still change before 1.0.
+
+### Added
+
+- A Rust port of mews/captcha 3.5.1 for Laravel for Rust: every PHP ability is covered by a test or listed
+  as a deliberate difference in `parity.toml` (54 covered, 33 different).
+- Profiles with every PHP key (`length`, sizes, `math`, `expire`, lines, angle, backgrounds, colours,
+  `contrast`, `sharpen`, `blur`, `invert`, `sensitive`, padding and margin), the five shipped profiles,
+  and `CaptchaConfig::from_php_json` for a PHP config export.
+- The image route `GET /captcha/{profile?}` and the keyed JSON route `GET /captcha/api/{profile?}`.
+- The `Captcha` validation rule in session and keyed mode, the `CaptchaManager` service, the helpers
+  `src`, `img`, `issue`, `check` and `check_keyed`, and the MiniJinja functions `captcha_src`,
+  `captcha_img` and `captcha_field`.
+- A renderer that follows PHP's GD drawing: filters match GD within one channel unit and glyph bounds
+  within two pixels, checked against fixtures from the real package.
+- The PHP package's fonts and backgrounds, bundled with their licences (feature `bundled-assets`).
+- Test helpers: `testing::fix_answers`, `seed` and `seed_keyed`.
+
+### Security
+
+- Each challenge has a random id; answers are verified with a keyed HMAC and never stored or sent.
+- At most one pass per challenge under concurrent submissions, every comparison counted, and a hard cap
+  on wrong answers per client, tested on memory, SQLite, PostgreSQL and Redis.
+- Store operations run outside the caller's database transaction and fail closed.

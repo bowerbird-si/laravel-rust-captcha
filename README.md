@@ -4,7 +4,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-captcha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2044%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
-A port of [mews/captcha](https://github.com/mewebstudio/captcha) 3.5 to Laravel for Rust: a self-hosted
+Rust port of [mews/captcha](https://github.com/mewebstudio/captcha) 3.5 for Laravel for Rust: a self-hosted
 image captcha. Nothing is sent to Google or Cloudflare. It keeps mews/captcha's profiles, routes, helpers
 and validation rules, and adds one-time challenges that hold up under simultaneous submissions.
 
@@ -124,5 +124,5 @@ mews/captcha. The bundled fonts keep their own licences: ABeeZee, Asap and Khand
 
 ## Status and licence
 
-Active development, not yet released. Community package, not affiliated with Laravel. MIT licensed, see
+Active development. The first release, 0.1.0, is an alpha: the API may still change before 1.0. Community package, not affiliated with Laravel. MIT licensed, see
 [LICENSE](LICENSE).

@@ -1,7 +1,7 @@
 [package]
 name = "laravel-rust-captcha"
-description = "Self-hosted image captcha for Laravel for Rust, based on mews/captcha: profiles, session and keyed modes, one-time challenges and validation rules. Community package, not affiliated with Laravel."
-keywords = ["laravel", "captcha", "validation", "security", "minijinja"]
+description = "Rust port of mews/captcha: a self-hosted image captcha for Laravel for Rust, with profiles, session and keyed modes, one-time challenges and validation rules. Community package, not affiliated with Laravel."
+keywords = ["captcha", "mews", "laravel", "validation", "security"]
 categories = ["web-programming", "authentication", "multimedia::images"]
 readme = "README.md"
 homepage = "https://oss.bowerbird.si/captcha/"
