@@ -228,43 +228,14 @@ status = "planned"
 [[ability]]
 id = "captcha.config.publish"
 upstream = "vendor:publish configuration"
-status = "planned"
-
-[[ability]]
-id = "captcha.config.attempts"
-upstream = "One attempt by default"
-status = "planned"
-
-[[ability]]
-id = "captcha.config.retention"
-upstream = "Retaining challenges without a verification deadline"
-status = "planned"
-
-[[ability]]
-id = "captcha.config.format"
-upstream = "Image output format"
-status = "planned"
+status = "diverged"
+reason = "Laravel for Rust has no published config files. CaptchaConfig::php_defaults() and CaptchaConfig::from_php_json replace config publishing, and the guide will show the full default config."
 
 [[ability]]
 id = "captcha.config.store"
 upstream = "PHP cache-store selection"
 status = "diverged"
 reason = "Require a single authoritative store and reject failover to preserve single-use checks. SQLite requires a separate file."
-
-[[ability]]
-id = "captcha.config.throttle"
-upstream = "No configurable throttle policy"
-status = "planned"
-
-[[ability]]
-id = "captcha.config.max_renders"
-upstream = "No render concurrency setting"
-status = "planned"
-
-[[ability]]
-id = "captcha.config.path"
-upstream = "Fixed captcha route prefix"
-status = "planned"
 
 [[ability]]
 id = "captcha.config.limits"
@@ -407,7 +378,7 @@ reason = "Trim surrounding ASCII whitespace, matching normal Laravel form input 
 
 [[ability]]
 id = "captcha.check.api"
-upstream = "Captcha::check_api keyed checking"
+upstream = "Keyed challenge verification, including cache pull and consumption"
 status = "planned"
 core = true
 
@@ -485,7 +456,7 @@ core = true
 
 [[ability]]
 id = "captcha.helper.api_check"
-upstream = "captcha_api_check and Captcha::check_api"
+upstream = "captcha_api_check helper and Captcha::check_api facade method"
 status = "planned"
 core = true
 
@@ -497,8 +468,14 @@ status = "planned"
 [[ability]]
 id = "captcha.rule.captcha"
 upstream = "captcha validation rule"
+status = "planned"
+core = true
+
+[[ability]]
+id = "captcha.rule.implicit"
+upstream = "Blank or absent answers pass the captcha rule without required"
 status = "diverged"
-reason = "Make the rule implicit so blank or absent answers fail without a separate required rule."
+reason = "The rule is implicit, so a blank or missing answer fails even without required."
 
 [[ability]]
 id = "captcha.rule.captcha_api"
