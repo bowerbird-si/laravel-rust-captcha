@@ -1,7 +1,7 @@
 # laravel-rust-captcha
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-captcha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2044%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-captcha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-captcha?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-captcha) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-captcha?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-captcha) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2044%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [mews/captcha](https://github.com/mewebstudio/captcha) 3.5 for Laravel for Rust: a self-hosted
@@ -124,5 +124,5 @@ mews/captcha. The bundled fonts keep their own licences: ABeeZee, Asap and Khand
 
 ## Status and licence
 
-Active development. The first release, 0.1.0, is an alpha: the API may still change before 1.0. Community package, not affiliated with Laravel. MIT licensed, see
+Alpha: the API may still change before 1.0. Active development. Community package, not affiliated with Laravel. MIT licensed, see
 [LICENSE](LICENSE).
