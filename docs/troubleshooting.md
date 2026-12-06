@@ -62,9 +62,19 @@ Boot failures, such as an untrusted store or a normalizer that would change capt
 
 ### Boot fails with "uses a database connection with read replicas" or "must use a separate SQLite file"
 
-- **Symptom:** In production, a database captcha store fails to boot with `the captcha store … uses a database connection with read replicas`, `the captcha store … uses the application's SQLite connection` or `the captcha store must use a separate SQLite file`. The last message also covers an in-memory SQLite database.
-- **Cause:** Captcha cache writes run outside the caller's database transaction. They need a writer-only connection and, for SQLite, a file separate from the application's database, so a rollback cannot undo a consumed challenge.
-- **Fix:** Enable the `database-sqlite` feature (or `database` plus your driver), point `CAPTCHA_STORE` at a dedicated writer-only connection on a separate SQLite file, and see [Deployment](deployment.md).
+- **Symptom:** In production, a database captcha store fails to boot with `the captcha store … uses a database connection with read replicas`, `the captcha store … uses the application's SQLite connection`, `the captcha store must use a separate SQLite file`, a Unix hard-link rejection, or an error reading SQLite file metadata. The separate-file error also covers an in-memory SQLite database.
+- **Cause:** Captcha cache writes run outside the caller's database transaction. They need a writer-only connection and, for SQLite, a distinct file separate from the application's database, so a rollback cannot undo a consumed challenge. On Unix, boot checks file identity to reject hard links to the application database and fails closed if metadata cannot be read.
+- **Fix:** Enable the `database-sqlite` feature (or `database` plus your driver), point `CAPTCHA_STORE` at a dedicated writer-only connection on its own SQLite file (not a symlink or hard link to the app database) with readable permissions, and see [Deployment](deployment.md#the-challenge-store).
+
+### Boot fails because loaded custom backgrounds exceed 64 MiB
+
+- **Cause:** Boot caps total retained decoded RGBA8 pixels across all loaded global and profile backgrounds at **64 MiB** (`width × height × 4` bytes per unique loaded image; profiles that inherit global backgrounds share those images and are counted once). Individual asset files are also capped at 8 MiB each and 32 MiB total on disk.
+- **Fix:** Resize or remove custom backgrounds until the decoded pixel total fits within 64 MiB. For example, five 2048 × 2048 backgrounds decode to 80 MiB, while resizing all five to 1536 × 1536 reduces them to 45 MiB (leaving 19 MiB for additional backgrounds). See [Configuration](configuration.md#characters-fonts-and-backgrounds).
+
+### Image or wrong-answer quotas reset before the clock minute ends
+
+- **Cause:** Both `CAPTCHA_THROTTLE` and `CAPTCHA_FAILURE_LIMIT` store counters in the challenge cache for the current clock-minute window. Evicting live keys early (for example under an LRU cache memory cap), flushing the store, or deleting captcha keys starts a fresh count in the same window.
+- **Fix:** Size the shared store so live quota counters are never evicted before their clock-minute window expires, avoid flushing the captcha store during operation, and synchronize clocks across application instances. See [Deployment](deployment.md#limits).
 
 ## Next steps
 
