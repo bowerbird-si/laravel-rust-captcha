@@ -2,10 +2,23 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-06
+
 ### Added
 
 - Optional `oxblade` feature with `captcha_src`, `captcha_img`, `captcha_field`, and
-  `<x-captcha />` in Blade views. Default features are unchanged.
+  `<x-captcha />` in Blade views. See [Forms](docs/forms.md) for setup. Default features
+  are unchanged.
+
+### Fixed
+
+- Reject invalid Blade profile names with a render error before building an image URL.
+- Fail closed if verifier data cannot be encoded, without changing how valid challenges are verified.
+
+### Documentation
+
+- Expand [Troubleshooting](docs/troubleshooting.md) for the 64 MiB decoded background limit,
+  SQLite file isolation, and quota resets caused by early cache eviction.
 
 ## [0.2.0] - 2026-12-06
 
