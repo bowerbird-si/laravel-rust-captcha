@@ -2,11 +2,26 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Security
 
-- Limit decoded background pixels to 64 MiB across global and profile assets.
+- **Breaking:** Boot now rejects previously valid background sets that exceed 64 MiB of retained
+  RGBA8 pixels across global and profile assets.
 - Reject hard links to the application's SQLite database on Unix when checking the captcha store.
-- Document that early cache eviction can reset image and wrong-answer quotas.
+- Fail boot on Unix if the SQLite file identities needed for that check cannot be read.
+- Document that early cache eviction can reset image and wrong-answer quotas. Retain the quota
+  counters until the end of their clock-minute windows.
+
+### Migration from 0.1
+
+If the new cap stops your app at boot, resize or remove custom backgrounds until all loaded
+backgrounds fit within 64 MiB. Add up `width × height × 4` bytes per loaded image, including
+both global and profile backgrounds. Profiles that inherit global backgrounds share the same
+images, so count those images once.
+
+Before: five 2048 × 2048 backgrounds use 80 MiB of decoded pixels. After: resize all five to
+1536 × 1536 to use 45 MiB, leaving 19 MiB for any other loaded backgrounds.
 
 ## [0.1.0] - 2026-12-04
 
