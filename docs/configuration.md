@@ -6,7 +6,7 @@ The captcha reads the `CaptchaConfig` section. Its keys follow PHP's `config/cap
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `CAPTCHA_DISABLE` | `false` | No routes, and the rules pass. For tests and local work. PHP: `disable`. |
+| `CAPTCHA_DISABLE` | `false` | No routes. Plain rules pass, as in PHP. Rules using [`fail_closed_when_disabled()`](validation.md#reject-submissions-when-captcha-is-disabled) reject. |
 | `CAPTCHA_STORE` | the default cache store | The cache store that holds challenges and both quota counters. |
 | `CAPTCHA_PATH` | `captcha` | The URL prefix of both routes. |
 | `CAPTCHA_THROTTLE` | `30` | At most this many images per client per clock minute. |

@@ -19,7 +19,18 @@ use laravel_rust_captcha::Captcha;
   passed an empty field unless `required` came first.
 - Session mode needs the route in the `web` middleware group. Without a session, the request fails
   with an error instead of a wrong-answer message.
-- With `CAPTCHA_DISABLE=true`, the rule passes, as in PHP.
+- With `CAPTCHA_DISABLE=true`, plain `Captcha::session()` and `Captcha::keyed()` pass, as in PHP.
+
+## Reject submissions when captcha is disabled
+
+Use `.fail_closed_when_disabled()` on either rule when captcha is selected by a
+[shared bot-protection setting](cookbook.md#switch-bot-protection-providers-without-changing-the-form).
+With `CAPTCHA_DISABLE=true` the rule logs a warning and rejects the field, even when the answer is
+blank or missing. This does not read the session or check the store. It uses the standard wrong-answer
+message or your `.message(...)` override. With captcha enabled, validation is unchanged.
+
+This option only affects the rule. It does not register captcha routes when disabled or change direct
+verification calls.
 
 ## Messages
 

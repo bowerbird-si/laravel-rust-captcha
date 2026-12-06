@@ -12,6 +12,14 @@ itself is never stored, logged or sent. The configured answer and key fields are
 flashed old input. Register every renamed or nested field in `CAPTCHA_ANSWER_FIELDS` or
 `CAPTCHA_KEY_FIELD`.
 
+## Disabled captcha
+
+Plain rules pass with `CAPTCHA_DISABLE=true` to preserve PHP behavior. When an application switches
+between providers, opt in to [`fail_closed_when_disabled()`](validation.md#reject-submissions-when-captcha-is-disabled)
+so that accidentally disabling the selected captcha rule can't bypass bot protection. When a hosted
+widget writes into the same custom field, add that field to the app's `errors.dont_flash` list
+even if the captcha provider isn't loaded.
+
 ## One pass per challenge
 
 1. Issuing writes the attempt counter for a limited profile, then the record.

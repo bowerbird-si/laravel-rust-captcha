@@ -501,7 +501,10 @@ impl Default for Profiles {
 #[derive(Debug, Clone, Section)]
 #[non_exhaustive]
 pub struct CaptchaConfig {
-    /// Turns the captcha off: no routes, and the rules pass (`CAPTCHA_DISABLE`). PHP: `disable`.
+    /// Omits captcha routes and lets plain rules pass (`CAPTCHA_DISABLE`). PHP: `disable`.
+    ///
+    /// Rules using [`Captcha::fail_closed_when_disabled`](crate::Captcha::fail_closed_when_disabled)
+    /// reject instead.
     #[env("CAPTCHA_DISABLE", default = false)]
     pub disable: bool,
     /// The cache store that holds challenges (`CAPTCHA_STORE`); the default store when unset. It must be

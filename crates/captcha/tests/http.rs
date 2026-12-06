@@ -8,7 +8,7 @@
 use std::net::Ipv4Addr;
 
 use laravel::container::Registrar;
-use laravel::foundation::ServiceProvider;
+use laravel::foundation::{ApplicationBuilder, ServiceProvider};
 use laravel::http::middleware::{ConvertEmptyStringsToNull, TrimStrings};
 use laravel::http::{Json, Method, Request, StatusCode};
 use laravel::testing::{TestResponse, prelude::*};
@@ -42,6 +42,19 @@ impl ValidatesRequest for Form {
             }
             Some("custom") => return Ok(rules.field("captcha", [Captcha::session().message("Try a new code.")])),
             Some("keyed") => Captcha::keyed(),
+            Some("session-fail-closed") => Captcha::session().fail_closed_when_disabled(),
+            Some("keyed-fail-closed") => Captcha::keyed().fail_closed_when_disabled(),
+            Some(rule @ ("session-fail-closed-message" | "keyed-fail-closed-message")) => {
+                let captcha = if rule == "keyed-fail-closed-message" {
+                    Captcha::keyed()
+                } else {
+                    Captcha::session()
+                };
+                return Ok(rules.field(
+                    "captcha",
+                    [captcha.fail_closed_when_disabled().message("Try a new code.")],
+                ));
+            }
             Some("custom-key") => Captcha::keyed().key_field("custom_key"),
             None | Some("") => Captcha::session(),
             rule => panic!("unexpected rule {rule:?}"),
@@ -50,27 +63,46 @@ impl ValidatesRequest for Form {
     }
 }
 
+struct BotProtection {
+    rule: Rule,
+    partial: &'static str,
+}
+
+fn challenge() -> Rule {
+    laravel::config().section::<BotProtection>().rule.clone()
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct ContactRequest {
+    #[validate(challenge())]
+    challenge: Option<String>,
+}
+
 async fn validate(request: Request) -> laravel::Result<Json<bool>> {
     let form = request.validate::<Form>().await?;
     Ok(Json(form.captcha.is_some() || form.human_code.is_some()))
 }
 
 fn app(configure: impl FnOnce(&mut CaptchaConfig) + 'static) -> Application {
-    support::app_builder(CaptchaServiceProvider::new())
+    form_app()
         .with_config(move |config, _| configure(config.section_mut::<CaptchaConfig>()))
-        .with_routing(|routes, _| {
-            routes.web(|route| {
-                route.get("/form", || async {});
-                route.post("/form", validate);
-            });
-            routes.routes(|route| {
-                route.post("/no-session", validate);
-                route.get("/issue", |request: Request| async move {
-                    laravel_rust_captcha::issue(&request, "default").await.map(Json)
-                });
-            });
-        })
         .create()
+}
+
+fn form_app() -> ApplicationBuilder {
+    support::app_builder(CaptchaServiceProvider::new()).with_routing(|routes, _| {
+        routes.web(|route| {
+            route.get("/form", || async {});
+            route.post("/form", validate);
+        });
+        routes.routes(|route| {
+            route.post("/no-session", validate);
+            route.get("/issue", |request: Request| async move {
+                laravel_rust_captcha::issue(&request, "default").await.map(Json)
+            });
+        });
+    })
 }
 
 async fn image(app: &Application, answer: &str, previous: Option<&TestResponse>) -> TestResponse {
@@ -296,7 +328,7 @@ async fn disable_environment_setting_keeps_routes_unregistered() {
 }
 
 #[tokio::test]
-async fn implicit_required_custom_and_disabled_rules() {
+async fn implicit_required_and_custom_messages() {
     let enabled = app(|_| {});
     for (rule, input, message) in [
         ("", json!({}), "The captcha is incorrect."),
@@ -310,18 +342,147 @@ async fn implicit_required_custom_and_disabled_rules() {
     }
     let issued = image(&enabled, "0", None).await;
     submit(&enabled, &issued, "0").await.assert_ok();
+}
 
-    let disabled = app(|config| config.disable = true);
-    for route in ["/captcha", "/captcha/api"] {
-        disabled.get(route).await.assert_not_found();
+#[tokio::test]
+async fn disabled_captcha_keeps_plain_rule_parity_but_can_fail_closed() {
+    let disabled = form_app().with_env("CAPTCHA_DISABLE", "true").create();
+    let session = disabled.get("/form").await;
+    session.assert_ok();
+    assert!(session.header("set-cookie").is_some());
+
+    for route in ["/form", "/no-session"] {
+        for input in [
+            json!({}),
+            json!({"captcha": ""}),
+            json!({"captcha": "wrong", "captcha_key": "id"}),
+        ] {
+            for rule in ["", "keyed"] {
+                let mut request = disabled.post(route).header("x-captcha-rule", rule).json(input.clone());
+                if route == "/form" {
+                    request = request.with_cookies_from(&session);
+                }
+                request.await.assert_ok();
+            }
+            for (rule, message) in [
+                ("session-fail-closed", "The captcha is incorrect."),
+                ("keyed-fail-closed", "The captcha is incorrect."),
+                ("session-fail-closed-message", "Try a new code."),
+                ("keyed-fail-closed-message", "Try a new code."),
+            ] {
+                let mut request = disabled.post(route).header("x-captcha-rule", rule).json(input.clone());
+                if route == "/form" {
+                    request = request.with_cookies_from(&session);
+                }
+                let response = request.await;
+                response.assert_status(422);
+                assert_eq!(
+                    response.json()["errors"]["captcha"],
+                    json!([message]),
+                    "{route}, {rule}, {input}",
+                );
+            }
+        }
     }
-    disabled.post("/form").json(json!({})).await.assert_ok();
-    disabled
-        .post("/no-session")
-        .header("x-captcha-rule", "keyed")
-        .json(json!({}))
+}
+
+#[tokio::test]
+async fn enabled_captcha_still_verifies_both_fail_closed_rules() {
+    let enabled = form_app().with_env("CAPTCHA_DISABLE", "false").create();
+
+    for (answer, status) in [("right", 200), ("wrong", 422)] {
+        let issued = image(&enabled, "right", None).await;
+        enabled
+            .post("/form")
+            .with_cookies_from(&issued)
+            .header("x-captcha-rule", "session-fail-closed")
+            .json(json!({"captcha": answer}))
+            .await
+            .assert_status(status);
+
+        let key = enabled
+            .scope(async || testing::seed_keyed("default", "right").await.unwrap())
+            .await;
+        enabled
+            .post("/no-session")
+            .header("x-captcha-rule", "keyed-fail-closed")
+            .json(json!({"captcha": answer, "captcha_key": key}))
+            .await
+            .assert_status(status);
+    }
+}
+
+#[tokio::test]
+async fn a_shared_challenge_field_validates_without_flashing_its_answer() {
+    let builder = form_app()
+        .with_env("CAPTCHA_ANSWER_FIELDS", "challenge")
+        .with_config(|config, _| {
+            config.set(BotProtection {
+                rule: Captcha::session().fail_closed_when_disabled().into(),
+                partial: "test::image-challenge.html",
+            });
+        });
+    let views = tempfile::tempdir().unwrap();
+    std::fs::write(
+        views.path().join("contact.html"),
+        r#"{% include "test::challenge.html" %}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        views.path().join("challenge.html"),
+        r#"{% include challenge_partial %}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        views.path().join("image-challenge.html"),
+        r#"<img src="{{ captcha_src('default') }}" alt="Security code">
+<label for="challenge">Security code</label>
+<input id="challenge" name="challenge" type="text" autocomplete="off">"#,
+    )
+    .unwrap();
+    let path = views.path().to_owned();
+    let app = builder
+        .with_views(move |views, _| {
+            views.namespace("test", path);
+        })
+        .with_routing(|routes, _| {
+            routes.web(|route| {
+                route.get("/contact", || async {
+                    let config = laravel::config();
+                    let protection = config.section::<BotProtection>();
+                    laravel::view::view("test::contact.html", json!({"challenge_partial": protection.partial}))
+                });
+                route.post("/contact", |request: Request| async move {
+                    let form = request.validate::<ContactRequest>().await?;
+                    Ok::<_, laravel::Error>(Json(form.challenge.is_some()))
+                });
+            });
+        })
+        .create();
+    #[cfg(feature = "minijinja")]
+    {
+        let response = app.get("/contact").await;
+        response.assert_ok().assert_see("/captcha/default");
+        assert!(response.text().contains(r#"name="challenge""#));
+    }
+    let issued = image(&app, "right", None).await;
+    app.post("/contact")
+        .with_cookies_from(&issued)
+        .form([("challenge", "right")])
         .await
-        .assert_ok();
+        .assert_ok()
+        .assert_see("true");
+
+    let issued = image(&app, "right", None).await;
+    app.post("/contact")
+        .from("/contact")
+        .with_cookies_from(&issued)
+        .form([("challenge", "wrong"), ("title", "keep me")])
+        .await
+        .assert_redirect_to("/contact")
+        .assert_invalid(&["challenge"])
+        .assert_session_has_input("title", "keep me")
+        .assert_session_missing_input("challenge");
 }
 
 #[tokio::test]

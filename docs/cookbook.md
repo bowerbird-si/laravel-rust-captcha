@@ -2,7 +2,7 @@
 
 Tested recipes for session contact forms, keyed APIs, server-rendered keyed views, PNG and math profiles, direct `Verdict` handling and deterministic tests.
 
-Each recipe is compiled and run in `crates/captcha/tests/cookbook.rs`.
+The recipes are exercised in `crates/captcha/tests/cookbook.rs` and `crates/captcha/tests/http.rs`.
 
 ## Protect a session contact form with a custom profile
 
@@ -59,6 +59,102 @@ let app = Application::configure()
 Make this the last `with_middleware` call: `configure_input` sets the input middleware's exemption lists, and a later callback could replace them. The test builds the same app through a shared test helper instead of `Application::configure()`.
 
 In a MiniJinja view, render `<img src="{{ captcha_src('contact') }}" alt="Security code">` and `<input type="text" name="captcha" autocomplete="off">`. Because `Captcha::session()` is an implicit rule, blank submissions fail without spending an attempt.
+
+## Switch bot-protection providers without changing the form
+
+Keep one field and one form partial when deployments choose between a self-hosted image and a
+hosted bot-protection provider. Select both the rule and the partial at startup. The
+application owns the switch and only needs the provider packages it uses.
+
+### Name the field once
+
+Use `challenge` in the input struct and in both widgets. With captcha, set this in your environment
+and follow the [input middleware setup](deployment.md#input-middleware).
+
+```dotenv
+CAPTCHA_ANSWER_FIELDS=challenge
+```
+
+When a hosted widget uses a custom response field, tell the widget to submit to `challenge` and
+have the application exclude that field from flashed old input. Add this to the application
+builder. It also works when the captcha provider isn't registered.
+
+```rust
+.with_errors(|errors, _| {
+    errors.dont_flash(["challenge"]);
+})
+```
+
+### Select the rule in application config
+
+Keep the rule and its matching partial together in an application config section. This is the
+image-captcha setting for an app that has registered `CaptchaServiceProvider` as shown above.
+
+```rust
+use laravel::validation::Rule;
+use laravel_rust_captcha::Captcha;
+
+struct BotProtection {
+    rule: Rule,
+    partial: &'static str,
+}
+
+fn configure_bot_protection(config: &mut laravel::config::Config) {
+    config.set(BotProtection {
+        rule: Captcha::session().fail_closed_when_disabled().into(),
+        partial: "image-challenge.html",
+    });
+}
+
+fn challenge() -> Rule {
+    laravel::config().section::<BotProtection>().rule.clone()
+}
+
+#[laravel::input]
+#[validate(anyone)]
+struct ContactRequest {
+    #[validate(challenge())]
+    challenge: Option<String>,
+}
+```
+
+Call `configure_bot_protection(config)` from `with_config`. In the hosted branch of that
+configuration, set `rule` to the hosted provider's validation rule converted into `Rule` and
+`partial` to that provider's widget template. Use an implicit rule that rejects missing tokens,
+and reject unknown provider settings at startup. Keep session-captcha form routes in the `web`
+group.
+
+### Use one template include
+
+Pass the configured partial to your existing form view.
+
+```rust
+use serde_json::json;
+
+let config = laravel::config();
+let protection = config.section::<BotProtection>();
+laravel::view::view("contact.html", json!({ "challenge_partial": protection.partial }))
+```
+
+In the MiniJinja form, use `{% include "challenge.html" %}`, and put this in `challenge.html`.
+
+```jinja
+{% include challenge_partial %}
+```
+
+Put the following in `image-challenge.html`. The hosted partial instead renders its own widget,
+configured to write to the same field.
+
+```html
+<img src="{{ captcha_src('default') }}" alt="Security code">
+<label for="challenge">Security code</label>
+<input id="challenge" name="challenge" type="text" autocomplete="off">
+```
+
+If `CAPTCHA_DISABLE=true` while the image provider is selected, the rule rejects the field
+even when it is empty, with the usual validation error (422 for JSON requests). It does not fall
+back to the hosted provider. For tests, keep captcha enabled and use a known test answer. Use
+the selected provider's own test helpers when testing the hosted branch.
 
 ## Sessionless keyed captcha for an SPA or JSON API
 

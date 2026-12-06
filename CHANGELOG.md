@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Captcha::fail_closed_when_disabled()` for shared bot-protection rules that must reject submissions
+  when `CAPTCHA_DISABLE=true`. Plain session and keyed rules still pass when disabled.
+
+### Documentation
+
+- Add a [cookbook recipe](docs/cookbook.md#switch-bot-protection-providers-without-changing-the-form)
+  for choosing a bot-protection provider without changing the form field.
+
 ## [0.2.1] - 2026-12-06
 
 ### Added

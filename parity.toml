@@ -543,7 +543,7 @@ tests = ["crates/captcha/tests/http.rs::keyed_rules_bind_mode_and_profile_withou
 id = "captcha.rule.disabled"
 upstream = "Rules pass when disable is enabled"
 status = "covered"
-tests = ["crates/captcha/tests/http.rs::implicit_required_custom_and_disabled_rules"]
+tests = ["crates/captcha/tests/http.rs::disabled_captcha_keeps_plain_rule_parity_but_can_fail_closed"]
 
 [[ability]]
 id = "captcha.rule.zero"

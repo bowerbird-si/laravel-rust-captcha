@@ -26,7 +26,8 @@ use crate::manager::CaptchaManager;
 ///
 /// Unlike PHP, the rule is implicit: a missing or blank answer fails even without `required`. Put
 /// `required` first to give a missing answer its own message. The default message is "The :attribute is
-/// incorrect."; `.message(..)` replaces it. With `CAPTCHA_DISABLE`, the rule passes, as in PHP.
+/// incorrect."; `.message(..)` replaces it. With `CAPTCHA_DISABLE=true`, the rule passes, as in PHP,
+/// unless you opt in to [failing closed](Self::fail_closed_when_disabled).
 ///
 /// For fields registered in `CAPTCHA_ANSWER_FIELDS`, the 256-byte limit applies before trimming.
 /// A missing or blank value rejected by the rule spends no attempt. The framework may trim
@@ -34,6 +35,7 @@ use crate::manager::CaptchaManager;
 #[derive(Debug, Clone)]
 pub struct Captcha {
     keyed: bool,
+    fail_closed_when_disabled: bool,
     profile: String,
     key_field: Option<String>,
 }
@@ -50,6 +52,7 @@ impl Captcha {
     pub fn session() -> Self {
         Self {
             keyed: false,
+            fail_closed_when_disabled: false,
             profile: "default".into(),
             key_field: None,
         }
@@ -62,6 +65,25 @@ impl Captcha {
             keyed: true,
             ..Self::session()
         }
+    }
+
+    /// Rejects the field if `CAPTCHA_DISABLE=true`, without checking a session or the store.
+    ///
+    /// Use this when application config switches between captcha and another bot-protection
+    /// driver, so disabling the selected captcha driver can't let submissions through.
+    /// Plain [`Captcha::session`] and [`Captcha::keyed`] still pass when disabled, matching
+    /// mews/captcha's `disable` setting. This option has no PHP equivalent.
+    ///
+    /// ```
+    /// use laravel::validation::Rule;
+    /// use laravel_rust_captcha::Captcha;
+    ///
+    /// let challenge: Rule = Captcha::session().fail_closed_when_disabled().into();
+    /// ```
+    #[must_use]
+    pub fn fail_closed_when_disabled(mut self) -> Self {
+        self.fail_closed_when_disabled = true;
+        self
     }
 
     /// The profile the challenge must belong to.
@@ -103,10 +125,15 @@ fn text(value: Option<&InputValue>) -> Option<&str> {
 impl ValidationRule for Captcha {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
         let manager = laravel::resolve::<CaptchaManager>().await?;
-        if manager.config().disable {
+        let config = manager.config();
+        let wrong = || field.reject("The :attribute is incorrect.");
+        if config.disable {
+            if self.fail_closed_when_disabled {
+                tracing::warn!("captcha validation rejected because CAPTCHA_DISABLE is true");
+                return Err(wrong());
+            }
             return Ok(());
         }
-        let config = manager.config();
         let key_field = self.key_field.as_deref().unwrap_or(&config.key_field);
         if laravel::config().app.debug {
             let protected = |name| name == config.key_field || config.answer_fields.iter().any(|field| field == name);
@@ -123,7 +150,6 @@ impl ValidationRule for Captcha {
                 );
             }
         }
-        let wrong = || field.reject("The :attribute is incorrect.");
         let Some(answer) = text(field.value).filter(|answer| crate::normalize(answer, true).as_deref() != Some(""))
         else {
             return Err(wrong());
