@@ -33,7 +33,8 @@
 //!
 //! In production, database cache stores require `CAPTCHA_TRUST_STORE=true`, the `database` feature and a writer-only cache
 //! connection. SQLite needs its own file, even when the app uses a different connection name. Boot
-//! compares canonical paths and, on Unix, file identities when available, so hard links are also refused.
+//! compares canonical paths. On Unix, it also compares file identities to reject hard links and
+//! refuses to boot if it cannot read the required file metadata.
 //! See [Laravel's database cache replica reads](https://github.com/laravel/rust-framework/issues/847).
 //! Enable `database-sqlite` to turn on these checks and Laravel's SQLite driver together. Laravel 0.2
 //! requires at least one driver when its database feature is enabled. See [Laravel's driverless database build](https://github.com/laravel/rust-framework/issues/846).

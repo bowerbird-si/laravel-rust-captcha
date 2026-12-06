@@ -244,7 +244,7 @@ async fn check_database_store(
         let default_connection = manager.connection(&default)?;
         if default_connection.driver() == Driver::Sqlite
             && let Some(default_file) = sqlite_file(&default_connection).await?
-            && same_sqlite_file(&file, &default_file)
+            && same_sqlite_file(&file, &default_file)?
         {
             return Err(separate_file());
         }
@@ -252,21 +252,31 @@ async fn check_database_store(
     Ok(())
 }
 
-/// Paths are canonical. On Unix, also recognize hard links to the same file.
+/// Paths are canonical. On Unix, require file identities to rule out hard links.
 #[cfg(feature = "database")]
-fn same_sqlite_file(first: &std::path::Path, second: &std::path::Path) -> bool {
+fn same_sqlite_file(first: &std::path::Path, second: &std::path::Path) -> laravel::Result<bool> {
     if first == second {
-        return true;
+        return Ok(true);
     }
 
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if let (Ok(first), Ok(second)) = (std::fs::metadata(first), std::fs::metadata(second)) {
-            return first.dev() == second.dev() && first.ino() == second.ino();
-        }
+        let identity_error = |error| {
+            laravel::abort_with(
+                500,
+                format!("could not verify SQLite database file separation: {error}"),
+            )
+        };
+        let first = std::fs::metadata(first).map_err(identity_error)?;
+        let second = std::fs::metadata(second).map_err(identity_error)?;
+        Ok(first.dev() == second.dev() && first.ino() == second.ino())
     }
-    false
+
+    #[cfg(not(unix))]
+    {
+        Ok(false)
+    }
 }
 
 /// Read the writer's actual SQLite filename, including URL decoding, relative paths and overrides
@@ -285,4 +295,34 @@ async fn sqlite_file(connection: &laravel::db::AnyConnection) -> laravel::Result
             })
         })
         .transpose()
+}
+
+#[cfg(all(test, feature = "database", unix))]
+mod tests {
+    use super::same_sqlite_file;
+    use std::fs::{File, hard_link, remove_file};
+
+    #[test]
+    fn sqlite_file_identity_requires_metadata_for_distinct_paths() -> std::io::Result<()> {
+        let files = tempfile::tempdir()?;
+        let first = files.path().join("app.sqlite");
+        let second = files.path().join("cache.sqlite");
+        let alias = files.path().join("alias.sqlite");
+        File::create(&first)?;
+        File::create(&second)?;
+        hard_link(&first, &alias)?;
+        let first = first.canonicalize()?;
+        let second = second.canonicalize()?;
+        let alias = alias.canonicalize()?;
+
+        assert!(matches!(same_sqlite_file(&first, &first), Ok(true)));
+        assert!(matches!(same_sqlite_file(&first, &alias), Ok(true)));
+        assert!(matches!(same_sqlite_file(&first, &second), Ok(false)));
+
+        // The file can disappear after canonicalization but before the identity check.
+        remove_file(&second)?;
+        assert!(same_sqlite_file(&first, &second).is_err());
+        assert!(same_sqlite_file(&second, &first).is_err());
+        Ok(())
+    }
 }

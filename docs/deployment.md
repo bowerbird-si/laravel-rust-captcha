@@ -28,7 +28,7 @@ app must see the same store, or an answer can be checked against a process that 
 | --- | --- |
 | `redis` | Recommended. Requires `CAPTCHA_TRUST_STORE=true`. |
 | `database` (Postgres, MySQL) | Requires `CAPTCHA_TRUST_STORE=true`. Enable the captcha crate's `database` feature and use a writer-only connection. Checks use another pooled connection, outside your transaction. |
-| `database` (SQLite) | Requires `CAPTCHA_TRUST_STORE=true`. Enable `database` if the app already enables Laravel's SQLite driver, or use `database-sqlite` to enable both. Give the captcha store a separate file. Boot compares canonical paths and, on Unix when file metadata is available, rejects hard links to the same file. |
+| `database` (SQLite) | Requires `CAPTCHA_TRUST_STORE=true`. Enable `database` if the app already enables Laravel's SQLite driver, or use `database-sqlite` to enable both. Give the captcha store a separate file. Boot compares canonical paths. On Unix, it also rejects hard links to the same file and fails if it cannot read the required file metadata. |
 | Custom | Requires `CAPTCHA_TRUST_STORE=true`. The driver must provide atomic `add`, `increment`, `decrement` and `forget`. `forget` must report whether it removed a live value. |
 | `memory` | Refused, unless `CAPTCHA_SINGLE_PROCESS=true`: each process has its own memory. |
 | `failover` | Refused: it can answer different operations from different stores. |

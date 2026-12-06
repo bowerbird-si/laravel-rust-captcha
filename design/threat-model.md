@@ -21,8 +21,8 @@ with application throttling and offer an accessible alternative.
   transaction. Refuse failover and discard stores. Production requires explicit trust for shared
   stores, a checked writer-only connection for database stores, and explicit single-process mode for
   memory. Compare canonical paths at boot to detect SQLite aliases. On Unix, also compare device
-  and inode when metadata is available to detect hard links. Store faults and deadline expiry fail
-  the check.
+  and inode to detect hard links, and refuse to boot if the required metadata is unreadable.
+  Store faults and deadline expiry fail the check.
   For standalone Redis, Laravel's redis-rs `ConnectionManager` retries connecting up to three
   times and returns a dropped command's error without replaying it. A lost reply to a claim
   (`forget`) or refund (`decrement`) fails the check closed. The reservation is marked returned
