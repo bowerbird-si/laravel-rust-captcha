@@ -1,5 +1,7 @@
 # Validation
 
+Validate session or keyed captcha answers with the `Captcha` rule, customize failure messages, or inspect `Verdict` outcomes directly in Rust.
+
 ## The rule
 
 ```rust

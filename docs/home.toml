@@ -21,6 +21,10 @@ text = "`Captcha::session()` checks the image the visitor last loaded, as in PHP
 title = "Images like PHP's"
 text = "Profiles with every PHP setting, the PHP package's fonts and backgrounds, math captchas, and filters that match GD within one colour unit."
 
+[[feature]]
+title = "MiniJinja and Oxblade views"
+text = "Default MiniJinja helpers `captcha_src`, `captcha_img`, and `captcha_field`, plus the optional `oxblade` feature for Blade helpers and `<x-captcha />` with attribute allowlisting and profile validation."
+
 [[example]]
 title = "A protected form"
 text = "Register the provider, show the image, and validate the answer with the `Captcha` rule."
@@ -50,5 +54,14 @@ text = "The image URL changes on every render, so a refreshed form gets a new ch
 lang = "jinja"
 code = """
 <img src="{{ captcha_src() }}" alt="captcha">
+<input type="text" name="captcha" autocomplete="off">
+"""
+
+[[example]]
+title = "In an Oxblade view"
+text = "Enable the optional `oxblade` feature (`cargo add laravel-rust-captcha --features oxblade`) for `<x-captcha />` and the `captcha_src`, `captcha_img`, and `captcha_field` Blade helpers."
+lang = "blade"
+code = """
+<x-captcha profile="flat" class="captcha" alt="Type the characters" />
 <input type="text" name="captcha" autocomplete="off">
 """

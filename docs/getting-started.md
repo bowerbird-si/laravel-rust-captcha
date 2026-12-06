@@ -8,6 +8,8 @@ Add the crate:
 
 ```sh
 cargo add laravel-rust-captcha
+# Or with optional Oxblade Blade helpers and <x-captcha />:
+cargo add laravel-rust-captcha --features oxblade
 ```
 
 Register the provider and configure the input exemptions in `src/app.rs`:
@@ -25,8 +27,9 @@ Application::configure()
 ```
 
 That's all for a first form. The provider registers two routes, `GET /captcha/{profile?}` for the
-image and `GET /captcha/api/{profile?}` for keyed challenges, the MiniJinja functions and the
-`Captcha` validation rule.
+image and `GET /captcha/api/{profile?}` for keyed challenges, the MiniJinja functions (plus Blade
+helpers and `<x-captcha />` when the `oxblade` feature is enabled alongside `BladeServiceProvider`),
+and the `Captcha` validation rule. See [Forms and views](forms.md#blade-views) for Blade setup.
 
 ## Protect a form
 
@@ -62,3 +65,12 @@ needs a new image. See [Configuration](configuration.md) to change that.
 Challenges live in a cache store that every process of your app shares. The default `memory` store
 works in development but is refused in production unless the app runs as one process. Read
 [Deployment](deployment.md).
+
+## Next steps
+
+- [Forms and views](forms.md) — MiniJinja helpers, Oxblade `<x-captcha />`, and refresh buttons.
+- [Configuration](configuration.md) — profiles, fonts, backgrounds, math mode, and deadlines.
+- [Keyed challenges](keyed.md) — stateless captcha tokens for Inertia, SPAs, and APIs.
+- [Validation](validation.md) — `Captcha::session()`, `Captcha::keyed()`, and direct `Verdict` checks.
+- [Cookbook](cookbook.md) — tested recipes for forms, APIs, and test seeding.
+- [Troubleshooting](troubleshooting.md) — `Error` HTTP status codes, `Verdict` outcomes, and boot checks.

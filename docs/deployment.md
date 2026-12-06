@@ -1,5 +1,7 @@
 # Deployment
 
+Configure input normalizer exemptions, choose a shared atomic challenge store, isolate SQLite files, and enforce image and failure rate limits in production.
+
 ## Input middleware
 
 Set the exceptions for both input normalizers in the application's final `with_middleware` callback.

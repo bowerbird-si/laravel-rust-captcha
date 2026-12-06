@@ -1,5 +1,39 @@
 # Migrating from PHP
 
+Map `mews/captcha` routes, helpers, Blade tags, and validation rules to `laravel-rust-captcha` and review every intentional difference.
+
+## Before and after
+
+PHP (`mews/captcha`):
+
+```php
+// Blade form
+{!! captcha_img('flat', ['class' => 'captcha']) !!}
+
+// Controller validation
+$request->validate([
+    'captcha' => ['required', 'captcha'],
+]);
+```
+
+Rust (`laravel-rust-captcha` with optional `oxblade` feature):
+
+```blade
+{{-- Blade form (.blade.html) --}}
+<x-captcha profile="flat" class="captcha" />
+```
+
+```rust
+use laravel_rust_captcha::Captcha;
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct StoreTopic {
+    #[validate(required, Captcha::session().profile("flat"))]
+    captcha: String,
+}
+```
+
 ## Lookup
 
 | PHP (mews/captcha) | Rust |
@@ -11,8 +45,9 @@
 | `GET captcha/api/{config?}` | `GET captcha/api/{profile?}` |
 | `captcha($config)`, `Captcha::create($config)` | the image route, or `CaptchaManager::image` |
 | `Captcha::create($config, true)` | `laravel_rust_captcha::issue(&request, profile)` |
-| `captcha_src($config)`, `Captcha::src` | `src(profile)`; MiniJinja `captcha_src(profile)` |
-| `captcha_img($config, $attrs)`, `Captcha::img` | `img(profile, attrs)`; MiniJinja `captcha_img(profile, **attrs)` |
+| `captcha_src($config)`, `Captcha::src` | `src(profile)`; MiniJinja or Oxblade `captcha_src(profile)` |
+| `captcha_img($config, $attrs)`, `Captcha::img` | `img(profile, attrs)`; MiniJinja `captcha_img(profile, **attrs)`; Oxblade `captcha_img(profile, { ... })` or `<x-captcha profile="..." />` |
+| *(no PHP equivalent)* | MiniJinja or Oxblade `captcha_field(challenge)` for [keyed challenges](keyed.md) |
 | `captcha_check($value)`, `Captcha::check` | `check(&request, profile, value)` → `Verdict` |
 | `captcha_api_check($value, $key, $config)`, `Captcha::check_api` | `check_keyed(ip, key, profile, value)` → `Verdict` |
 | `'captcha'` rule | `Captcha::session()` |
@@ -64,3 +99,11 @@ which the tests check.
 
 PHP tests that wrote `captcha` into the session and `captcha_<md5>` into the cache move to
 `testing::seed` or `testing::fix_answers`; see [Testing](testing.md).
+
+## Next steps
+
+- [Getting started](getting-started.md) — install the crate and protect your first form.
+- [Forms and views](forms.md) — MiniJinja helpers, Oxblade `<x-captcha />`, and refresh buttons.
+- [Validation](validation.md) — profile-bound `Captcha` rules and manual `Verdict` checks.
+- [Deployment](deployment.md) — production store requirements, SQLite isolation, and rate limits.
+- [Troubleshooting](troubleshooting.md) — `Error` HTTP mappings, `Verdict` outcomes, and Blade errors.

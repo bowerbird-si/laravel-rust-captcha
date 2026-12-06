@@ -76,6 +76,14 @@ Boot failures, such as an untrusted store or a normalizer that would change capt
 - **Cause:** Both `CAPTCHA_THROTTLE` and `CAPTCHA_FAILURE_LIMIT` store counters in the challenge cache for the current clock-minute window. Evicting live keys early (for example under an LRU cache memory cap), flushing the store, or deleting captcha keys starts a fresh count in the same window.
 - **Fix:** Size the shared store so live quota counters are never evicted before their clock-minute window expires, avoid flushing the captcha store during operation, and synchronize clocks across application instances. See [Deployment](deployment.md#limits).
 
+### Blade captcha helper or `<x-captcha />` fails with a render error
+
+- **Cause:** With the `oxblade` feature enabled, `captcha_src`, `captcha_img`, `captcha_field`, and `<x-captcha />` fail closed on invalid template inputs:
+  - Profile names must be non-empty and contain only ASCII letters, digits, hyphens, and underscores (empty strings, slashes, spaces, or non-ASCII characters return a render error).
+  - Passing both `profile` and `config` to `<x-captcha />` fails with `use either profile or config on <x-captcha>, not both`.
+  - Non-scalar attribute values on `<x-captcha />` fail with `captcha image attributes must be scalar text`, and `captcha_field(challenge)` requires a challenge object from `captcha::issue` with both `img` and `key`.
+- **Fix:** Pass one valid profile name (`profile="flat"` or `config="flat"`, never both), pass plain scalar text for HTML attributes (unsafe attributes such as `src`, `on*`, `style`, and `srcset` are stripped automatically), and pass the challenge returned by `laravel_rust_captcha::issue(...)` to `captcha_field`. See [Forms and views](forms.md#blade-views).
+
 ## Next steps
 
 - Review production store checklists in [Deployment](deployment.md).
