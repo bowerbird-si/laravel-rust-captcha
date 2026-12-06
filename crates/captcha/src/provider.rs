@@ -16,7 +16,7 @@ use crate::manager::CaptchaManager;
 use crate::render::{DefaultRenderer, Renderer};
 
 /// Registers the captcha: its config section, the `CaptchaManager` service, both routes (unless
-/// `CAPTCHA_DISABLE`), the MiniJinja functions (feature `minijinja`), and the boot checks.
+/// `CAPTCHA_DISABLE`), the enabled MiniJinja or Blade extensions, and the boot checks.
 ///
 /// ```
 /// use laravel::Application;
@@ -85,6 +85,10 @@ impl CaptchaServiceProvider {
 impl ServiceProvider for CaptchaServiceProvider {
     fn config(&self, config: &mut Config, env: &Env) {
         config.discover(env!("CARGO_CRATE_NAME"), env);
+        #[cfg(feature = "oxblade")]
+        oxblade_laravel::try_register_blade_extensions(config, |builder, config| {
+            Ok(crate::blade::register(builder, config.section::<CaptchaConfig>()))
+        });
     }
 
     fn register(&self, app: &mut Registrar) {

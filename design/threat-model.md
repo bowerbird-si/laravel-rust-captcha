@@ -38,7 +38,11 @@ with application throttling and offer an accessible alternative.
   time. Limit assets to 32 MiB of input across all profiles, with decoder limits of 4096 × 4096
   and 64 MiB per image. Limit retained background pixels to 64 MiB of RGBA8 data across all
   profiles. Escape attribute values and allow only the named presentation and accessibility
-  attributes on generated images. Send image responses with `Cache-Control: no-store`.
+  attributes on generated images. The Blade helper and component reuse the same image attribute
+  sanitizer as MiniJinja and the Rust API, including its ban on overriding `src`. Blade
+  `Value::Html` and `AttributeValue::Html` are treated as plain text and escaped again. Only
+  markup assembled by captcha is returned as trusted HTML. Send image responses with
+  `Cache-Control: no-store`.
 
 ## Release evidence
 

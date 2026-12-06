@@ -25,6 +25,8 @@ database = ["laravel-rust/database"]
 database-sqlite = ["database", "laravel-rust/database-sqlite"]
 ## Registers `captcha_src`, `captcha_img` and `captcha_field` in the framework's MiniJinja engine.
 minijinja = ["laravel-rust/minijinja"]
+## Registers the Blade helpers and the `<x-captcha />` component.
+oxblade = ["dep:oxblade", "dep:oxblade-laravel"]
 
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false }
@@ -32,6 +34,8 @@ ab_glyph = "0.2"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 imageproc = { version = "0.27", default-features = false, features = ["text"] }
+oxblade = { version = ">=0.3.4, <0.4", optional = true }
+oxblade-laravel = { version = ">=0.3.4, <0.4", optional = true }
 hmac = "0.13"
 sha2 = "0.11"
 rand = { version = "0.9", default-features = false, features = ["os_rng", "std", "std_rng"] }

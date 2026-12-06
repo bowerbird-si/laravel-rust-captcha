@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Optional `oxblade` feature with `captcha_src`, `captcha_img`, `captcha_field`, and
+  `<x-captcha />` in Blade views. Default features are unchanged.
+
 ## [0.2.0] - 2026-12-06
 
 ### Security

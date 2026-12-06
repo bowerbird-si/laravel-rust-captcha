@@ -15,7 +15,7 @@ Challenges are rendered and verified on your own server using keyed HMAC-SHA256 
 | If you want to… | Read |
 | --- | --- |
 | Configure profiles, fonts, backgrounds, deadlines, attempts and PHP JSON import | [Configuration](configuration.md) |
-| Put a session captcha in a MiniJinja form with a refresh button | [Forms and views](forms.md) |
+| Put a session captcha in a MiniJinja or Blade form | [Forms and views](forms.md) |
 | Issue and validate keyed challenges for Inertia, SPAs, APIs and multi-tab forms | [Keyed challenges](keyed.md) |
 | Validate answers with `Captcha::session()` / `Captcha::keyed()` and custom messages | [Validation](validation.md) |
 | Test forms using `testing::fix_answers`, `seed` and `seed_keyed` | [Testing](testing.md) |

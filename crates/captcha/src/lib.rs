@@ -40,6 +40,8 @@
 //! requires at least one driver when its database feature is enabled. See [Laravel's driverless database build](https://github.com/laravel/rust-framework/issues/846).
 
 mod assets;
+#[cfg(feature = "oxblade")]
+pub mod blade;
 mod challenge;
 mod color;
 mod config;
@@ -51,6 +53,8 @@ mod provider;
 mod render;
 mod rule;
 mod store;
+#[cfg(any(feature = "minijinja", feature = "oxblade"))]
+mod template;
 pub mod testing;
 mod verifier;
 #[cfg(feature = "minijinja")]

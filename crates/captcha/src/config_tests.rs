@@ -169,11 +169,21 @@ fn boot_checks_fonts() {
     assert!(boot(config).unwrap_err().to_string().contains("missing-font-directory"));
 }
 
+fn answer_test_config() -> CaptchaConfig {
+    // These checks need a working renderer even when the crate does not embed fonts.
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/fonts/Roboto_regular.ttf");
+    CaptchaConfig {
+        fonts: Assets::Files(vec![font]),
+        backgrounds: Assets::Files(Vec::new()),
+        ..CaptchaConfig::default()
+    }
+}
+
 #[test]
 fn boot_checks_the_longest_answer_against_the_effective_alphabet() {
     let mut config = CaptchaConfig {
         characters: Characters::new(["a", "abcdefghijklmnop"]),
-        ..CaptchaConfig::default()
+        ..answer_test_config()
     };
     let long = Profile::default().length(32u32);
     config.profile("long", long.clone());
@@ -192,7 +202,7 @@ fn boot_checks_the_longest_answer_against_the_effective_alphabet() {
 
 #[test]
 fn boot_measures_unicode_units_after_the_generation_case_mapping() {
-    let mut config = CaptchaConfig::default();
+    let mut config = answer_test_config();
     let boundary = Profile::default().length(32u32).characters(["İİaa"]);
     config.profile("boundary", boundary.clone());
     boot(config.clone()).unwrap();

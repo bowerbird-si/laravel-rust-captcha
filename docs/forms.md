@@ -1,5 +1,7 @@
 # Forms and views
 
+Render a session captcha in MiniJinja, Blade or Rust, then validate the answer with the same rule.
+
 ## MiniJinja functions
 
 | Function | What | PHP |
@@ -15,6 +17,52 @@ marked safe, so don't escape it again:
 ```html
 {{ captcha_img('flat', class='captcha', alt='Type the characters') }}
 ```
+
+## Blade views
+
+Enable the optional `oxblade` feature on `laravel-rust-captcha` and add `oxblade-laravel` with
+version `>=0.3.4, <0.4` to your app. MiniJinja stays enabled by default. Register both providers
+in your app's `with_providers` closure:
+
+```rust
+use laravel::Application;
+use laravel_rust_captcha::CaptchaServiceProvider;
+use oxblade_laravel::{BladeEngine, BladeServiceProvider};
+
+Application::configure()
+    .with_providers(|providers| {
+        providers.add(BladeServiceProvider::new(|_| BladeEngine::new()));
+        providers.add(CaptchaServiceProvider::new());
+    })
+    .with_middleware(|middleware, config| {
+        CaptchaServiceProvider::configure_input(middleware, config, &[]);
+    });
+```
+
+In a `.blade.html` template, render the image next to the answer input:
+
+```blade
+<x-captcha profile="flat" class="captcha" alt="Type the characters" />
+<input type="text" name="captcha" autocomplete="off">
+```
+
+Use `<x-captcha />` for the `default` profile, or use `config="flat"` as an alias for
+`profile="flat"`. Giving both props a value is a render error. The component renders an image, not
+an answer input or a keyed challenge.
+
+The provider also registers `captcha_src()` for a fresh image URL, `captcha_img()` for the
+image tag, and `captcha_field(challenge)` for a [keyed challenge](keyed.md) from the handler.
+The URL and image helpers take an optional profile name. The image helper also takes a Blade
+map of attributes, with or without a profile:
+
+```blade
+{{ captcha_img('flat', { class: 'captcha', alt: 'Type the characters' }) }}
+```
+
+Both the image helper and the component use the same attribute allowlist and escaping as
+MiniJinja. They ignore unsafe attributes, including `src` overrides and event handlers.
+Pass plain text to attributes. Values already escaped with Blade's `e()` are still treated as
+text, so their ampersands are escaped again.
 
 ## A refresh button
 

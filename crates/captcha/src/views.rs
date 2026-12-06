@@ -69,18 +69,14 @@ pub fn register(env: &mut Environment<'static>, config: &CaptchaConfig) {
                     })
             };
             let (key, img) = (field("key")?, field("img")?);
-            if !img.starts_with("data:image/") || !crate::challenge::is_id(&key) {
-                return Err(Error::new(
-                    ErrorKind::InvalidOperation,
-                    "captcha_field needs a challenge from captcha::issue",
-                ));
-            }
-            Ok(Value::from_safe_string(format!(
-                "<img src=\"{}\" alt=\"captcha\"><input type=\"hidden\" name=\"{}\" value=\"{}\">",
-                crate::html::escape(&img),
-                crate::html::escape(&key_field),
-                crate::html::escape(&key)
-            )))
+            crate::template::keyed_field(&img, &key_field, &key)
+                .map(Value::from_safe_string)
+                .ok_or_else(|| {
+                    Error::new(
+                        ErrorKind::InvalidOperation,
+                        "captcha_field needs a challenge from captcha::issue",
+                    )
+                })
         },
     );
 }

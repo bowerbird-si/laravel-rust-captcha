@@ -49,6 +49,7 @@ pub async fn create(request: Request) -> laravel::Result<View> {
 ```
 
 `captcha_field` renders the image and the hidden `captcha_key` input. For Inertia, pass the challenge
-as a prop; it serializes as `{sensitive, key, img}`.
+as a prop; it serializes as `{sensitive, key, img}`. The same template expression works in
+[Blade views](forms.md#blade-views) with the optional `oxblade` feature.
 
 Challenges issued from a handler count against the same per-client image limit as the routes.

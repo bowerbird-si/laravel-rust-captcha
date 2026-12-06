@@ -52,6 +52,9 @@ In production, set `CAPTCHA_STORE` to a cache store every process shares, such a
 `CAPTCHA_TRUST_STORE=true` after verifying the backend. The
 [guide](docs/index.md) covers profiles, keyed challenges for Inertia and APIs, testing and deployment.
 
+Use Blade instead? Enable the optional `oxblade` feature for `<x-captcha />` and the same helpers.
+See [Blade views](docs/forms.md#blade-views) for provider setup.
+
 ## PHP parity
 
 <!-- kit:parity -->
@@ -110,7 +113,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-73 tests · 44 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
+79 tests · 44 PHP fixtures · 5 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
