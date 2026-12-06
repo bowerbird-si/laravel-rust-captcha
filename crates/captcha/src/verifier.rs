@@ -47,22 +47,25 @@ impl Keys {
     pub fn from_app_keys(current: Option<&str>, previous: &[String]) -> Result<Self, KeyError> {
         let current = current.filter(|key| !key.is_empty()).ok_or(KeyError("it isn't set"))?;
         Ok(Self {
-            current: subkey(&key_bytes(current)?),
+            current: subkey(&key_bytes(current)?)?,
             previous: previous
                 .iter()
                 .filter(|key| !key.is_empty())
-                .map(|key| key_bytes(key).map(|bytes| subkey(&bytes)))
+                .map(|key| subkey(&key_bytes(key)?))
                 .collect::<Result<_, _>>()?,
         })
     }
 
     /// The verifier for a normalized answer, with the current key, as 32 bytes.
+    /// Returns `None` if the verifier cannot be encoded.
     #[must_use]
-    pub fn make(&self, id: &str, profile: &str, normalized_answer: &str) -> [u8; 32] {
-        mac(&self.current, id, profile, normalized_answer)
-            .finalize()
-            .into_bytes()
-            .into()
+    pub fn make(&self, id: &str, profile: &str, normalized_answer: &str) -> Option<[u8; 32]> {
+        Some(
+            mac(&self.current, id, profile, normalized_answer)?
+                .finalize()
+                .into_bytes()
+                .into(),
+        )
     }
 
     /// Whether `normalized_input` matches `verifier` under the current or a previous key. Constant-time
@@ -71,7 +74,7 @@ impl Keys {
     pub fn verify(&self, id: &str, profile: &str, normalized_input: &str, verifier: &[u8]) -> bool {
         std::iter::once(&self.current)
             .chain(&self.previous)
-            .any(|key| mac(key, id, profile, normalized_input).verify_slice(verifier).is_ok())
+            .any(|key| mac(key, id, profile, normalized_input).is_some_and(|mac| mac.verify_slice(verifier).is_ok()))
     }
 }
 
@@ -88,31 +91,23 @@ fn key_bytes(key: &str) -> Result<Vec<u8>, KeyError> {
     Ok(bytes)
 }
 
-#[allow(clippy::expect_used, reason = "HMAC accepts keys of every length")]
-fn hmac(key: &[u8]) -> HmacSha256 {
-    <HmacSha256 as KeyInit>::new_from_slice(key).expect("HMAC accepts any key length")
-}
-
 /// `HMAC-SHA256(app_key, LABEL)`.
-fn subkey(app_key: &[u8]) -> [u8; 32] {
-    let mut mac = hmac(app_key);
+fn subkey(app_key: &[u8]) -> Result<[u8; 32], KeyError> {
+    let mut mac =
+        <HmacSha256 as KeyInit>::new_from_slice(app_key).map_err(|_| KeyError("HMAC rejected the key length"))?;
     mac.update(LABEL.as_bytes());
-    mac.finalize().into_bytes().into()
+    Ok(mac.finalize().into_bytes().into())
 }
 
 /// `HMAC-SHA256(subkey, u32be(len id) ‖ id ‖ u32be(len profile) ‖ profile ‖ u32be(len answer) ‖ answer)`.
-fn mac(subkey: &[u8; 32], id: &str, profile: &str, answer: &str) -> HmacSha256 {
-    let mut mac = hmac(subkey);
+fn mac(subkey: &[u8; 32], id: &str, profile: &str, answer: &str) -> Option<HmacSha256> {
+    let mut mac = <HmacSha256 as KeyInit>::new_from_slice(subkey).ok()?;
     for part in [id, profile, answer] {
-        #[allow(
-            clippy::expect_used,
-            reason = "ids, validated profile names and normalized answers fit in u32"
-        )]
-        let len = u32::try_from(part.len()).expect("the verifier parts have bounded lengths");
+        let len = u32::try_from(part.len()).ok()?;
         mac.update(&len.to_be_bytes());
         mac.update(part.as_bytes());
     }
-    mac
+    Some(mac)
 }
 
 /// Normalizes an answer or a submitted input: `None` when the raw input is over [`MAX_INPUT_BYTES`]
@@ -140,7 +135,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shared_known_answer_vectors() {
+    fn shared_known_answer_vectors() -> Result<(), Box<dyn std::error::Error>> {
         let fixtures: serde_json::Value =
             serde_json::from_str(include_str!("../../../conformance/fixtures/verifier.json")).unwrap();
         assert_eq!(fixtures["label"], LABEL);
@@ -173,7 +168,7 @@ mod tests {
             assert_eq!(input.as_deref(), vector["normalized_input"].as_str());
             let (id, profile) = (vector["id"].as_str().unwrap(), vector["profile"].as_str().unwrap());
             let keys = keys(vector);
-            let verifier = keys.make(id, profile, &answer);
+            let verifier = keys.make(id, profile, &answer).ok_or("invalid vector input")?;
             assert_eq!(hex(&verifier), vector["verifier_hex"]);
             assert_eq!(
                 input.is_some_and(|input| keys.verify(id, profile, &input, &verifier)),
@@ -185,10 +180,14 @@ mod tests {
         let id = binding["id"].as_str().unwrap();
         let answer = binding["answer"].as_str().unwrap();
         let keys_for_binding = keys(binding);
-        let verifier = keys_for_binding.make(id, "default", answer);
+        let verifier = keys_for_binding
+            .make(id, "default", answer)
+            .ok_or("invalid default profile vector")?;
         assert_eq!(hex(&verifier), binding["verifier_default_hex"]);
         assert_eq!(
-            hex(&keys_for_binding.make(id, "contact", answer)),
+            hex(&keys_for_binding
+                .make(id, "contact", answer)
+                .ok_or("invalid contact profile vector")?),
             binding["verifier_contact_hex"]
         );
         assert!(!keys_for_binding.verify(id, "contact", answer, &verifier));
@@ -200,9 +199,9 @@ mod tests {
             rotated["profile"].as_str().unwrap(),
             rotated["answer"].as_str().unwrap(),
         );
-        let verifier = Keys::from_app_keys(rotated["issued_with"].as_str(), &[])
-            .unwrap()
-            .make(id, profile, answer);
+        let verifier = Keys::from_app_keys(rotated["issued_with"].as_str(), &[])?
+            .make(id, profile, answer)
+            .ok_or("invalid rotated key vector")?;
         assert_eq!(hex(&verifier), rotated["verifier_hex"]);
         assert!(!keys(rotated).verify(id, profile, answer, &verifier));
         assert_eq!(
@@ -211,6 +210,7 @@ mod tests {
                 .verify(id, profile, answer, &verifier),
             rotated["passes"].as_bool().unwrap()
         );
+        Ok(())
     }
 
     #[test]

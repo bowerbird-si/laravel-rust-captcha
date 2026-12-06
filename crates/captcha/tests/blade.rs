@@ -7,6 +7,7 @@ mod support;
 use laravel_rust_captcha::{CaptchaConfig, CaptchaServiceProvider, blade};
 use oxblade::{
     engine::Environment,
+    error::ErrorKind,
     loader::MemoryLoader,
     value::{Value, ValueMap},
 };
@@ -30,7 +31,7 @@ fn src_helper_renders_a_fresh_plain_url() {
     let env = environment();
     let body = env
         .render_str(
-            "{{ captcha_src() }}|{{ captcha_src('flat') }}|{{ captcha_src('flat') }}|{{ captcha_src('A&B') }}",
+            "{{ captcha_src() }}|{{ captcha_src('flat') }}|{{ captcha_src('flat') }}|{{ captcha_src('Flat-1_alt') }}",
             ValueMap::new(),
         )
         .unwrap();
@@ -39,7 +40,7 @@ fn src_helper_renders_a_fresh_plain_url() {
     assert_url(urls[1], "/captcha/flat");
     assert_url(urls[2], "/captcha/flat");
     assert_ne!(urls[1], urls[2]);
-    assert_url(urls[3], "/captcha/A&amp;B");
+    assert_url(urls[3], "/captcha/Flat-1_alt");
 }
 
 #[test]
@@ -126,11 +127,32 @@ fn blade_html_and_untrusted_attributes_cannot_bypass_the_captcha_sanitizer() {
             "{html}"
         );
     }
-    for template in ["{{ captcha_img(marked) }}", r#"<x-captcha :profile="marked" />"#] {
-        let html = env.render_str(template, data.clone()).unwrap();
-        assert!(html.starts_with("<img src=\"/captcha/"), "{html}");
-        assert!(!html.contains("\" onfocus="), "{html}");
-        assert!(!html.contains("<svg>"), "{html}");
+}
+
+#[test]
+fn blade_rejects_invalid_profiles_before_building_urls() {
+    let env = environment();
+    for template in [
+        "{{ captcha_src(name) }}",
+        "{{ captcha_img(name) }}",
+        "{{ captcha_img(name, { alt: 'Captcha' }) }}",
+        r#"<x-captcha :profile="name" />"#,
+        r#"<x-captcha :config="name" />"#,
+    ] {
+        for profile in [
+            "../admin", "foo/bar", "a?x=1", "a#frag", "", "a b", "a\tb", "café", "%2e", r"a\b", "A&B",
+        ] {
+            for name in [Value::string(profile), Value::html(profile)] {
+                let error = env
+                    .render_str(template, ValueMap::from([("name".into(), name)]))
+                    .unwrap_err();
+                assert_eq!(error.kind, ErrorKind::Render, "{template} with {profile:?}");
+                assert!(
+                    error.message.contains("captcha profile names must be non-empty"),
+                    "{template} with {profile:?}: {error}"
+                );
+            }
+        }
     }
 }
 

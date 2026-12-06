@@ -551,6 +551,13 @@ pub struct CaptchaConfig {
     pub profiles: Profiles,
 }
 
+pub(crate) fn valid_profile_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
 impl CaptchaConfig {
     /// PHP's shipped config: the upstream alphabet and the five profiles.
     #[must_use]
@@ -596,11 +603,7 @@ impl CaptchaConfig {
             return Err(ConfigError("the captcha needs a `default` profile".into()));
         }
         for (name, profile) in self.profiles.iter() {
-            if name.is_empty()
-                || !name
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-            {
+            if !valid_profile_name(name) {
                 return Err(ConfigError(format!(
                     "captcha profile `{name}`: names use letters, digits, `-` and `_`"
                 )));

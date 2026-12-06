@@ -59,6 +59,9 @@ map of attributes, with or without a profile:
 {{ captcha_img('flat', { class: 'captcha', alt: 'Type the characters' }) }}
 ```
 
+Blade rejects empty profile names and names containing anything other than ASCII letters,
+digits, hyphens and underscores with a render error.
+
 Both the image helper and the component use the same attribute allowlist and escaping as
 MiniJinja. They ignore unsafe attributes, including `src` overrides and event handlers.
 Pass plain text to attributes. Values already escaped with Blade's `e()` are still treated as

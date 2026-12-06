@@ -11,7 +11,7 @@ use oxblade::{
     value::Value,
 };
 
-use crate::{CaptchaConfig, html};
+use crate::{CaptchaConfig, config::valid_profile_name, html};
 
 /// Registers `captcha_src`, `captcha_img`, `captcha_field`, and `<x-captcha />`.
 ///
@@ -45,7 +45,7 @@ pub fn register<L: Loader>(builder: EnvironmentBuilder<L>, config: &CaptchaConfi
                     [value] => profile(value)?,
                     _ => return Err(render_error("captcha_src expects at most one profile")),
                 };
-                Ok(Value::string(src_path.url(profile)))
+                Ok(Value::string(src_path.url(profile)?))
             }),
         )
         .helper(
@@ -64,15 +64,20 @@ pub fn register<L: Loader>(builder: EnvironmentBuilder<L>, config: &CaptchaConfi
 struct CaptchaPath(Arc<str>);
 
 impl CaptchaPath {
-    fn url(&self, profile: Option<&str>) -> String {
+    fn url(&self, profile: Option<&str>) -> Result<String> {
         let profile = profile.unwrap_or("default");
+        if !valid_profile_name(profile) {
+            return Err(render_error(
+                "captcha profile names must be non-empty and use only ASCII letters, digits, hyphens and underscores",
+            ));
+        }
         let path = format!("/{}/{profile}", self.0);
         let url = if laravel::context::Context::current().is_some() {
             laravel::url::to(&path)
         } else {
             path
         };
-        format!("{url}?{}", laravel::str::random(8))
+        Ok(format!("{url}?{}", laravel::str::random(8)))
     }
 }
 
@@ -118,7 +123,7 @@ fn image(path: &CaptchaPath, args: &[Value<'_>]) -> Result<String> {
         .collect::<Result<Vec<_>>>()?;
     // display() yields text even for Value::Html. Only the completed tag is marked as HTML.
     Ok(html::img_tag(
-        &path.url(profile),
+        &path.url(profile)?,
         pairs.iter().map(|(key, value)| (key.as_str(), value.as_str())),
     ))
 }
@@ -161,7 +166,7 @@ impl CaptchaImage {
             .collect::<Result<Vec<_>>>()?;
         // Never render the attribute bag as markup. Captcha's allowlist and escaping apply here too.
         out.raw(&html::img_tag(
-            &path.url(profile),
+            &path.url(profile)?,
             pairs.iter().map(|(name, value)| (name.as_str(), value.as_ref())),
         ))
     }

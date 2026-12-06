@@ -178,13 +178,17 @@ impl CaptchaManager {
         if normalized.is_empty() {
             return Err(Error::Render("the answer is blank".into()));
         }
+        let verifier = self
+            .keys
+            .make(&id, name, &normalized)
+            .ok_or_else(|| Error::Render("could not create the challenge verifier".into()))?;
         let lifetime = profile.lifetime();
         let record = Record {
             v: 1,
             id: id.clone(),
             mode,
             profile: name.to_owned(),
-            verifier: encode_hex(&self.keys.make(&id, name, &normalized)),
+            verifier: encode_hex(&verifier),
             sensitive: profile.sensitive,
             max_attempts: match profile.attempts {
                 Attempts::Limited(n) => Some(n),
