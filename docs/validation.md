@@ -26,8 +26,10 @@ use laravel_rust_captcha::Captcha;
 Use `.fail_closed_when_disabled()` on either rule when captcha is selected by a
 [shared bot-protection setting](cookbook.md#switch-bot-protection-providers-without-changing-the-form).
 With `CAPTCHA_DISABLE=true` the rule logs a warning and rejects the field, even when the answer is
-blank or missing. This does not read the session or check the store. It uses the standard wrong-answer
-message or your `.message(...)` override. With captcha enabled, validation is unchanged.
+blank or missing. This does not read the session or check the store. When the custom rule runs, it
+uses the standard wrong-answer message or your `.message(...)` override (non-string JSON values on a
+typed `Option<String>` field still fail closed with Laravel's decoding error before custom rules
+run). With captcha enabled, validation is unchanged.
 
 This option only affects the rule. It does not register captcha routes when disabled or change direct
 verification calls.

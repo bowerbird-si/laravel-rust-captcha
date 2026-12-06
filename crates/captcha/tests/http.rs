@@ -383,6 +383,17 @@ async fn disabled_captcha_keeps_plain_rule_parity_but_can_fail_closed() {
                 );
             }
         }
+        // Non-string JSON fails closed during typed decoding before custom rules run.
+        for rule in ["session-fail-closed", "keyed-fail-closed"] {
+            let mut request = disabled
+                .post(route)
+                .header("x-captcha-rule", rule)
+                .json(json!({"captcha": ["wrong"]}));
+            if route == "/form" {
+                request = request.with_cookies_from(&session);
+            }
+            request.await.assert_status(422).assert_invalid(&["captcha"]);
+        }
     }
 }
 
