@@ -1,18 +1,43 @@
-# laravel-rust-captcha guide
+# laravel-rust-captcha
 
-A self-hosted image captcha for Laravel for Rust, based on the PHP package
-[mews/captcha](https://github.com/mewebstudio/captcha). Nothing is sent to Google or Cloudflare.
+A self-hosted image captcha for Laravel for Rust, ported from [mews/captcha](https://github.com/mewebstudio/captcha) 3.5.1 across 44 PHP-generated fixtures.
+
+Challenges are rendered and verified on your own server using keyed HMAC-SHA256 verifiers and atomic single-pass store consumption, so nothing is sent to third-party captcha services.
+
+## Start
 
 | If you want to… | Read |
 | --- | --- |
-| Install the crate and protect your first form | [Getting started](getting-started.md) |
-| Change sizes, colours, alphabets, deadlines and attempts | [Configuration](configuration.md) |
-| Put a captcha in a MiniJinja form, with a refresh button | [Forms and views](forms.md) |
-| Use it from Inertia, an API, a mobile app or several tabs | [Keyed challenges](keyed.md) |
-| Validate the answer and set messages | [Validation](validation.md) |
-| Test forms that have a captcha | [Testing](testing.md) |
-| Run it in production: stores, transactions, limits | [Deployment](deployment.md) |
-| Move an app from mews/captcha | [Migrating from PHP](migrating-from-php.md) |
-| Understand how challenges are kept safe | [Security design](security.md) |
+| Install the crate, register the provider and protect your first form | [Getting started](getting-started.md) |
+
+## Guides
+
+| If you want to… | Read |
+| --- | --- |
+| Configure profiles, fonts, backgrounds, deadlines, attempts and PHP JSON import | [Configuration](configuration.md) |
+| Put a session captcha in a MiniJinja form with a refresh button | [Forms and views](forms.md) |
+| Issue and validate keyed challenges for Inertia, SPAs, APIs and multi-tab forms | [Keyed challenges](keyed.md) |
+| Validate answers with `Captcha::session()` / `Captcha::keyed()` and custom messages | [Validation](validation.md) |
+| Test forms using `testing::fix_answers`, `seed` and `seed_keyed` | [Testing](testing.md) |
+
+## Cookbook
+
+| If you want to… | Read |
+| --- | --- |
+| Copy tested recipes for contact forms, keyed APIs, server-rendered keyed views, custom PNG profiles, direct `Verdict` checks and tests | [Cookbook](cookbook.md) |
+
+## Operations and security
+
+| If you want to… | Read |
+| --- | --- |
+| Configure production stores, SQLite separation, transactions and rate limits | [Deployment](deployment.md) |
+| Understand HMAC verifiers, atomic consumption and threat boundaries | [Security design](security.md) |
+| Look up `Error` HTTP mappings, `Verdict` variants and fixes for common boot or validation problems | [Troubleshooting](troubleshooting.md) |
+
+## Migrating
+
+| If you want to… | Read |
+| --- | --- |
+| Move an application from PHP `mews/captcha` to Laravel for Rust | [Migrating from PHP](migrating-from-php.md) |
 
 Community package, not affiliated with Laravel.
