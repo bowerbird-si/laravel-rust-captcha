@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- Limit decoded background pixels to 64 MiB across global and profile assets.
+
 ## [0.1.0] - 2026-12-04
 
 First release, as an alpha: the API may still change before 1.0.

@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use image::{Rgba, RgbaImage};
+use image::{GrayImage, Rgba, RgbaImage};
 use laravel::testing::MakesHttpRequests;
 use laravel_rust_captcha::{CaptchaConfig, CaptchaServiceProvider, DefaultRenderer, Image, RenderInput, Renderer};
 use serde_json::json;
@@ -132,4 +132,53 @@ async fn asset_budget_is_shared_across_global_and_profile_loads() {
         error.to_string().contains("captcha assets exceed 32 MiB in total"),
         "{error}"
     );
+}
+
+#[tokio::test]
+async fn decoded_background_budget_is_shared_across_global_and_profile_loads() {
+    let scratch = tempfile::tempdir().unwrap();
+    let global = scratch.path().join("global.png");
+    let custom = scratch.path().join("custom.png");
+    let extra = scratch.path().join("extra.png");
+    // Both large images fit the per-image limits. Each costs 32 MiB as RGBA8,
+    // despite the PNG decoder returning a grayscale image.
+    let large = GrayImage::new(4096, 2048);
+    large.save(&global).unwrap();
+    large.save(&custom).unwrap();
+    GrayImage::new(1, 1).save(&extra).unwrap();
+    drop(large);
+
+    for over_budget in [false, true] {
+        let global = global.clone();
+        let mut profile_backgrounds = vec![custom.clone()];
+        if over_budget {
+            profile_backgrounds.push(extra.clone());
+        }
+        let app = support::app_builder(CaptchaServiceProvider::new())
+            .with_config(move |app, _| {
+                let config = app.section_mut::<CaptchaConfig>();
+                config.backgrounds = laravel_rust_captcha::Assets::Files(vec![global]);
+                let profile = config
+                    .profiles
+                    .get("default")
+                    .unwrap()
+                    .clone()
+                    .backgrounds(laravel_rust_captcha::Assets::Files(profile_backgrounds));
+                config.profile("custom", profile);
+            })
+            .create();
+
+        let boot = app.boot().await;
+        if over_budget {
+            let error = boot.unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("captcha decoded backgrounds exceed 64 MiB in total"),
+                "{error}"
+            );
+        } else {
+            boot.unwrap();
+        }
+    }
 }

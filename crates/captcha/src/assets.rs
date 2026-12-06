@@ -12,15 +12,18 @@ use crate::config::{Assets, ConfigError};
 /// Larger asset files are refused, so a misconfigured folder can't exhaust memory at boot.
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ASSET_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_DECODED_BACKGROUND_BYTES: u64 = 64 * 1024 * 1024;
 
 pub(crate) struct AssetLoader {
-    remaining: u64,
+    remaining_input: u64,
+    remaining_backgrounds: u64,
 }
 
 impl Default for AssetLoader {
     fn default() -> Self {
         Self {
-            remaining: MAX_ASSET_BYTES,
+            remaining_input: MAX_ASSET_BYTES,
+            remaining_backgrounds: MAX_DECODED_BACKGROUND_BYTES,
         }
     }
 }
@@ -66,8 +69,8 @@ type AssetFiles = Result<Vec<(String, Vec<u8>)>, ConfigError>;
 
 impl AssetLoader {
     fn charge(&mut self, size: u64) -> Result<(), ConfigError> {
-        self.remaining = self
-            .remaining
+        self.remaining_input = self
+            .remaining_input
             .checked_sub(size)
             .ok_or_else(|| ConfigError("captcha assets exceed 32 MiB in total".into()))?;
         Ok(())
@@ -83,7 +86,7 @@ impl AssetLoader {
                 path.display()
             )));
         }
-        let limit = self.remaining.min(MAX_FILE_BYTES);
+        let limit = self.remaining_input.min(MAX_FILE_BYTES);
         if metadata.len() <= limit {
             std::fs::File::open(path)
                 .map_err(error)?
@@ -184,27 +187,34 @@ impl AssetLoader {
     ///
     /// # Errors
     ///
-    /// A file can't be read.
+    /// An asset can't be read or the input or decoded background budget is exceeded.
     pub(crate) fn load_backgrounds(&mut self, source: &Assets) -> Result<Vec<RgbaImage>, ConfigError> {
-        Ok(self
-            .files(source, "background", bundled_backgrounds)?
-            .into_iter()
-            .filter_map(|(name, bytes)| {
-                let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
-                let mut limits = Limits::default();
-                limits.max_image_width = Some(4096);
-                limits.max_image_height = Some(4096);
-                limits.max_alloc = Some(64 * 1024 * 1024);
-                reader.limits(limits);
-                match reader.decode() {
-                    Ok(image) => Some(image.into_rgba8()),
-                    Err(image::ImageError::Limits(error)) => {
-                        tracing::warn!(file = %name, %error, "background exceeds decoder limits; skipped");
-                        None
-                    }
-                    Err(_) => None,
+        let mut backgrounds = Vec::new();
+        for (name, bytes) in self.files(source, "background", bundled_backgrounds)? {
+            let Ok(mut reader) = ImageReader::new(Cursor::new(bytes)).with_guessed_format() else {
+                continue;
+            };
+            let mut limits = Limits::default();
+            limits.max_image_width = Some(4096);
+            limits.max_image_height = Some(4096);
+            limits.max_alloc = Some(64 * 1024 * 1024);
+            reader.limits(limits);
+            match reader.decode() {
+                Ok(image) => {
+                    // Charge the retained RGBA8 size, not the decoder's source pixel format.
+                    let size = u64::from(image.width()) * u64::from(image.height()) * 4;
+                    self.remaining_backgrounds = self
+                        .remaining_backgrounds
+                        .checked_sub(size)
+                        .ok_or_else(|| ConfigError("captcha decoded backgrounds exceed 64 MiB in total".into()))?;
+                    backgrounds.push(image.into_rgba8());
                 }
-            })
-            .collect())
+                Err(image::ImageError::Limits(error)) => {
+                    tracing::warn!(file = %name, %error, "background exceeds decoder limits; skipped");
+                }
+                Err(_) => {}
+            }
+        }
+        Ok(backgrounds)
     }
 }

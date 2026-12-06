@@ -92,7 +92,9 @@ captcha.backgrounds = Assets::Bundled;
 With the default `bundled-assets` feature, the PHP package's 6 fonts and 12 backgrounds are embedded.
 Without it, set `fonts` (and optionally `backgrounds`). Files are read once at boot. Asset files are limited to 8 MiB each and 32 MiB in total across
 global and profile loads. Background decoding limits dimensions to 4096 × 4096 and sets a 64 MiB
-allocation limit.
+allocation limit per image. All loaded backgrounds together may use up to 64 MiB of decoded RGBA8
+pixels (four bytes per pixel). Profiles that inherit the global backgrounds share the same images.
+Exceeding the total stops the app at boot. Use smaller or fewer backgrounds.
 
 ## Attempts and deadlines
 

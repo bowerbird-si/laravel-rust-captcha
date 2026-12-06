@@ -33,7 +33,8 @@ with application throttling and offer an accessible alternative.
   check with the record consumed. A single two-second deadline covers the check.
 - **Resource exhaustion and output injection.** Bound retention, render concurrency and render wait
   time. Limit assets to 32 MiB of input across all profiles, with decoder limits of 4096 × 4096
-  and 64 MiB. Escape attribute values and allow only the named presentation and accessibility
+  and 64 MiB per image. Limit retained background pixels to 64 MiB of RGBA8 data across all
+  profiles. Escape attribute values and allow only the named presentation and accessibility
   attributes on generated images. Send image responses with `Cache-Control: no-store`.
 
 ## Release evidence
