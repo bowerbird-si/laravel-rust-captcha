@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - `Captcha::fail_closed_when_disabled()` for shared bot-protection rules that must reject submissions
