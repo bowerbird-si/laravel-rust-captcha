@@ -39,3 +39,10 @@ path = "fuzz_targets/img_attributes.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "challenge_key"
+path = "fuzz_targets/challenge_key.rs"
+test = false
+doc = false
+bench = false

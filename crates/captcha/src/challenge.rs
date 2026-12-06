@@ -28,11 +28,10 @@ fn random_below(upper: u32) -> Result<u32, Error> {
     }
 }
 
-/// Whether a string has the shape of a challenge id, so malformed keys never reach the store.
-#[must_use]
-pub fn is_id(key: &str) -> bool {
-    key.len() == 22 && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-}
+#[path = "challenge_id.rs"]
+mod id;
+
+pub use id::is_id;
 
 /// How a challenge is tied to its submitter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

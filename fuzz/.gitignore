@@ -1,4 +1,4 @@
 /artifacts/
-/corpus/
+/corpus/*/.*
 /coverage/
 /target/
