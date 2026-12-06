@@ -34,5 +34,10 @@ by writing the session and cache entries by hand.
 
 ## Turning the captcha off
 
-Set `CAPTCHA_DISABLE=true` (for example with `.with_envs([("CAPTCHA_DISABLE", "true")])`). The rules
-pass and the routes are gone, as in PHP.
+Set `CAPTCHA_DISABLE=true` (for example with `.with_envs([("CAPTCHA_DISABLE", "true")])`). Plain
+`Captcha::session()` and `Captcha::keyed()` rules pass and the routes are gone, as in PHP.
+
+Rules built with `.fail_closed_when_disabled()` still reject submissions when `CAPTCHA_DISABLE=true`
+instead of bypassing validation. For forms that use a
+[shared bot-protection switch](cookbook.md#switch-bot-protection-providers-without-changing-the-form),
+keep captcha enabled in tests and use `testing::fix_answers` or `testing::seed`.

@@ -71,6 +71,6 @@ works in development but is refused in production unless the app runs as one pro
 - [Forms and views](forms.md) — MiniJinja helpers, Oxblade `<x-captcha />`, and refresh buttons.
 - [Configuration](configuration.md) — profiles, fonts, backgrounds, math mode, and deadlines.
 - [Keyed challenges](keyed.md) — stateless captcha tokens for Inertia, SPAs, and APIs.
-- [Validation](validation.md) — `Captcha::session()`, `Captcha::keyed()`, and direct `Verdict` checks.
-- [Cookbook](cookbook.md) — tested recipes for forms, APIs, and test seeding.
+- [Validation](validation.md) — `Captcha::session()`, `Captcha::keyed()`, `fail_closed_when_disabled()`, and direct `Verdict` checks.
+- [Cookbook](cookbook.md) — tested recipes for forms, [switching bot-protection providers](cookbook.md#switch-bot-protection-providers-without-changing-the-form), APIs, and test seeding.
 - [Troubleshooting](troubleshooting.md) — `Error` HTTP status codes, `Verdict` outcomes, and boot checks.

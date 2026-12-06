@@ -57,8 +57,19 @@ Boot failures, such as an untrusted store or a normalizer that would change capt
 
 ### Setting `CAPTCHA_DISABLE=true` still fails direct `check`, `check_keyed` or `CaptchaManager::check` calls
 
-- **Cause:** `CAPTCHA_DISABLE=true` omits the HTTP routes and makes `Captcha::session()` / `Captcha::keyed()` validation rules pass. It does **not** disable the free functions `laravel_rust_captcha::check` and `check_keyed`, or direct `CaptchaManager` checks. Boot still constructs the manager and validates the store.
+- **Cause:** `CAPTCHA_DISABLE=true` omits the HTTP routes and makes plain `Captcha::session()` / `Captcha::keyed()` validation rules pass. It does **not** disable the free functions `laravel_rust_captcha::check` and `check_keyed`, or direct `CaptchaManager` checks. Boot still constructs the manager and validates the store.
 - **Fix:** Validate through `Captcha` rules (or guard direct checks with `manager.config().disable`), and use `testing::seed` / `testing::fix_answers` in tests instead of disabling captchas.
+
+### `CAPTCHA_DISABLE=true` rejects submissions with a 422 validation error
+
+- **Cause:** The validation rule opts in to `.fail_closed_when_disabled()`. When `CAPTCHA_DISABLE=true`, the rule logs `captcha validation rejected because CAPTCHA_DISABLE is true` and rejects every submission (including blank or missing fields) without touching the session or store.
+- **Fix:** Leave `CAPTCHA_DISABLE` unset or `false` when the image provider is selected, and use `testing::fix_answers` or `testing::seed` in tests instead of disabling captchas. If you want `CAPTCHA_DISABLE=true` to bypass validation in a single-provider app, omit `.fail_closed_when_disabled()`. See [Validation](validation.md#reject-submissions-when-captcha-is-disabled) and the [shared bot-protection recipe](cookbook.md#switch-bot-protection-providers-without-changing-the-form).
+
+### Debug logs warn that a captcha field is unregistered
+
+- **Symptom:** In debug mode (`APP_DEBUG=true`), validation logs `captcha field is unregistered; add it to CAPTCHA_ANSWER_FIELDS` (or the matching key-field warning).
+- **Cause:** A form validates a renamed or shared field such as `challenge` (or a custom `.key_field(...)`) that is not listed in `CAPTCHA_ANSWER_FIELDS` / `CAPTCHA_KEY_FIELD`, so normalizers and Laravel's old-input filter may trim or flash it.
+- **Fix:** Add the field name to `CAPTCHA_ANSWER_FIELDS` (for example `CAPTCHA_ANSWER_FIELDS=challenge`), call `CaptchaServiceProvider::configure_input` in your final `with_middleware` callback, and also list the field in `errors.dont_flash([...])` if a hosted provider shares the same field when captcha is not registered. See [Deployment](deployment.md#input-middleware).
 
 ### Boot fails with "uses a database connection with read replicas" or "must use a separate SQLite file"
 

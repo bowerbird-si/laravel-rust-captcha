@@ -25,6 +25,10 @@ text = "Profiles with every PHP setting, the PHP package's fonts and backgrounds
 title = "MiniJinja and Oxblade views"
 text = "Default MiniJinja helpers `captcha_src`, `captcha_img`, and `captcha_field`, plus the optional `oxblade` feature for Blade helpers and `<x-captcha />` with attribute allowlisting and profile validation."
 
+[[feature]]
+title = "Switchable bot protection"
+text = "Opt in to `fail_closed_when_disabled()` when startup config selects between image captchas and a hosted provider such as Cloudflare Turnstile, so `CAPTCHA_DISABLE=true` rejects instead of bypassing."
+
 [[example]]
 title = "A protected form"
 text = "Register the provider, show the image, and validate the answer with the `Captcha` rule."
@@ -64,4 +68,15 @@ lang = "blade"
 code = """
 <x-captcha profile="flat" class="captcha" alt="Type the characters" />
 <input type="text" name="captcha" autocomplete="off">
+"""
+
+[[example]]
+title = "Fail closed when switching providers"
+text = "Opt in to `fail_closed_when_disabled()` when an application chooses between image captchas and a hosted provider at startup, so `CAPTCHA_DISABLE=true` rejects instead of letting forms pass."
+lang = "rust"
+code = """
+use laravel::validation::Rule;
+use laravel_rust_captcha::Captcha;
+
+let challenge: Rule = Captcha::session().fail_closed_when_disabled().into();
 """

@@ -62,9 +62,9 @@ In a MiniJinja view, render `<img src="{{ captcha_src('contact') }}" alt="Securi
 
 ## Switch bot-protection providers without changing the form
 
-Keep one field and one form partial when deployments choose between a self-hosted image and a
-hosted bot-protection provider. Select both the rule and the partial at startup. The
-application owns the switch and only needs the provider packages it uses.
+Keep one field and one form partial when deployments choose between a self-hosted image captcha and a
+hosted bot-protection provider such as Cloudflare Turnstile. Select both the rule and the partial at
+startup. The application owns the switch and only depends on the provider crates it uses.
 
 ### Name the field once
 
@@ -151,10 +151,22 @@ configured to write to the same field.
 <input id="challenge" name="challenge" type="text" autocomplete="off">
 ```
 
-If `CAPTCHA_DISABLE=true` while the image provider is selected, the rule rejects the field
-even when it is empty, with the usual validation error (422 for JSON requests). It does not fall
-back to the hosted provider. For tests, keep captcha enabled and use a known test answer. Use
-the selected provider's own test helpers when testing the hosted branch.
+In an Oxblade form with the optional `oxblade` feature enabled, render the image partial with
+`<x-captcha />` and choose between the image and hosted partials from the startup setting (see
+[Blade views](forms.md#blade-views)):
+
+```blade
+<x-captcha profile="default" alt="Security code" />
+<label for="challenge">Security code</label>
+<input id="challenge" name="challenge" type="text" autocomplete="off">
+```
+
+If `CAPTCHA_DISABLE=true` while the image provider is selected,
+[`fail_closed_when_disabled()`](validation.md#reject-submissions-when-captcha-is-disabled) logs a
+warning and rejects the field even when it is empty, with the usual validation error (422 for JSON
+requests). It does not fall back to the hosted provider. For tests, keep captcha enabled and use
+`testing::fix_answers` or `testing::seed` (see [Testing](testing.md)) instead of disabling captcha.
+Use the selected provider's own test helpers when testing the hosted branch.
 
 ## Sessionless keyed captcha for an SPA or JSON API
 
