@@ -112,6 +112,14 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 70 tests · 44 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
+<!-- kit:related -->
+## Related packages
+
+- [`laravel-go-captcha`](https://github.com/bowerbird-si/laravel-go-captcha) ([docs](https://oss.bowerbird.si/go-captcha/)): the Go version of this package.
+- [`laravel-rust-turnstile`](https://github.com/bowerbird-si/laravel-rust-turnstile): hosted Cloudflare Turnstile alternative to self-hosted image captchas.
+- [`laravel-rust-disposable-domains`](https://github.com/bowerbird-si/laravel-rust-disposable-domains): block disposable email domains alongside captcha challenges on signup.
+<!-- /kit:related -->
+
 ## Contributing
 
 Every kind of contribution is welcome: bug reports, reproductions, failing tests, new PHP parity cases,
