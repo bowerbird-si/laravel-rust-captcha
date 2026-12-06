@@ -507,7 +507,8 @@ pub struct CaptchaConfig {
     /// The cache store that holds challenges (`CAPTCHA_STORE`); the default store when unset. It must be
     /// shared between processes in production. For database stores, use a writer-only connection.
     /// Production requires the crate's `database` feature for database stores. SQLite needs its own file
-    /// separate from the application's database.
+    /// separate from the application's database, not a hard link to it.
+    /// Keep quota counters until their windows end to enforce strict quotas.
     #[env("CAPTCHA_STORE")]
     pub store: Option<String>,
     /// The URL prefix of both routes (`CAPTCHA_PATH`, default `captcha`).
@@ -529,7 +530,8 @@ pub struct CaptchaConfig {
     /// Trust the resolved backend of a production store (`CAPTCHA_TRUST_STORE`). Required for
     /// every non-memory store. The backend must serve every process
     /// from one authority and provide atomic `add`, `increment`, `decrement`, and `forget`
-    /// that reports whether it removed a live value.
+    /// that reports whether it removed a live value. It must not evict quota counters before
+    /// their windows end.
     #[env("CAPTCHA_TRUST_STORE", default = false)]
     pub trust_store: bool,
     /// Answer fields by dot path, protected from input middleware and old-input flashing.

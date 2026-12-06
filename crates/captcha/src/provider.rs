@@ -244,12 +244,29 @@ async fn check_database_store(
         let default_connection = manager.connection(&default)?;
         if default_connection.driver() == Driver::Sqlite
             && let Some(default_file) = sqlite_file(&default_connection).await?
-            && file == default_file
+            && same_sqlite_file(&file, &default_file)
         {
             return Err(separate_file());
         }
     }
     Ok(())
+}
+
+/// Paths are canonical. On Unix, also recognize hard links to the same file.
+#[cfg(feature = "database")]
+fn same_sqlite_file(first: &std::path::Path, second: &std::path::Path) -> bool {
+    if first == second {
+        return true;
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(first), Ok(second)) = (std::fs::metadata(first), std::fs::metadata(second)) {
+            return first.dev() == second.dev() && first.ino() == second.ino();
+        }
+    }
+    false
 }
 
 /// Read the writer's actual SQLite filename, including URL decoding, relative paths and overrides

@@ -36,9 +36,11 @@ bring back an earlier image.
 
 ## Limits
 
-The challenge store admits at most N images per client per clock minute across profiles, and at most
-N wrong answers per client and profile per clock minute. Both counters use atomic increments in
-fixed windows. See [Deployment](deployment.md) for the settings and operational limits.
+The image quota applies per client across profiles. The wrong-answer quota applies per client and
+profile. Both use atomic increments in fixed clock-minute windows. Strict quotas depend on the
+store retaining both counters until their windows end. If a counter is evicted or cleared early,
+the next request can start a new count in the same window. See [Deployment](deployment.md#limits)
+for store configuration and limits.
 
 The rule applies the 256-byte answer limit to the string it receives. Configure the answer and key
 exemptions alongside other providers' exceptions in the application's final

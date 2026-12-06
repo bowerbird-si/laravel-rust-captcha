@@ -712,6 +712,47 @@ async fn production_refuses_replicas_and_sqlite_aliases() {
     }
 }
 
+#[cfg(all(feature = "database", unix))]
+#[tokio::test]
+async fn production_refuses_sqlite_hard_links_but_accepts_separate_files() {
+    let files = tempfile::tempdir().unwrap();
+    let app_file = files.path().join("app.sqlite");
+    let hard_link = files.path().join("alias.sqlite");
+    let separate_file = files.path().join("cache.sqlite");
+    std::fs::File::create(&app_file).unwrap();
+    std::fs::File::create(&separate_file).unwrap();
+    std::fs::hard_link(&app_file, &hard_link).unwrap();
+    assert_ne!(app_file.canonicalize().unwrap(), hard_link.canonicalize().unwrap());
+
+    for (cache_file, is_alias) in [(hard_link, true), (separate_file, false)] {
+        let writer = sqlite(&app_file);
+        let cache = sqlite(&cache_file);
+        let app = builder()
+            .with_config(move |config, _| {
+                config.app.env = laravel::config::app::Environment::Production;
+                config.section_mut::<CaptchaConfig>().trust_store = true;
+                let mut database = database::Database {
+                    default: "app".into(),
+                    ..database::Database::default()
+                };
+                database.add_connection("app", database::ConnectionConfig::new(writer));
+                database.add_connection(CONNECTION, database::ConnectionConfig::new(cache));
+                config.set(database);
+                config
+                    .cache
+                    .add_store(STORE, DatabaseStore::new().connection(CONNECTION));
+            })
+            .create();
+        let boot = app.boot().await;
+        if is_alias {
+            let error = boot.unwrap_err();
+            assert!(error.to_string().contains("separate SQLite file"), "{error}");
+        } else {
+            boot.unwrap();
+        }
+    }
+}
+
 #[cfg(not(feature = "database"))]
 #[tokio::test]
 async fn production_database_requires_the_captcha_database_feature() {

@@ -20,15 +20,18 @@ with application throttling and offer an accessible alternative.
 - **Store integrity.** Route reads and writes to one authoritative store outside the caller's
   transaction. Refuse failover and discard stores. Production requires explicit trust for shared
   stores, a checked writer-only connection for database stores, and explicit single-process mode for
-  memory. Detect SQLite file aliases at boot. Store faults and deadline expiry fail the check.
+  memory. Compare canonical paths at boot to detect SQLite aliases. On Unix, also compare device
+  and inode when metadata is available to detect hard links. Store faults and deadline expiry fail
+  the check.
   For standalone Redis, Laravel's redis-rs `ConnectionManager` retries connecting up to three
   times and returns a dropped command's error without replaying it. A lost reply to a claim
   (`forget`) or refund (`decrement`) fails the check closed. The reservation is marked returned
   before the decrement, so it is never refunded twice.
   [Laravel Redis connection setup](https://github.com/laravel/rust-framework/blob/9d3d535fdf1b9b3a15ec7de65dffc001a37581f1/crates/redis/src/redis/connection.rs#L573-L606).
 - **Quota integrity.** Keep both counters on the challenge store. A fixed window admits at most N
-  images per client and N wrong answers per client and profile per clock minute. Reserve before
-  reading even the session pointer. Return each reservation at most once. Keep it on a wrong answer
+  images per client and N wrong answers per client and profile per clock minute if the store keeps
+  the counters until the window ends. Eviction or deletion during a window can restart its count.
+  Reserve before reading even the session pointer. Return each reservation at most once. Keep it on a wrong answer
   or an uncertain outcome at or after the attempt increment. A refund error after a pass fails the
   check with the record consumed. A single two-second deadline covers the check.
 - **Resource exhaustion and output injection.** Bound retention, render concurrency and render wait

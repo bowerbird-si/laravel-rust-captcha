@@ -5,6 +5,8 @@
 ### Security
 
 - Limit decoded background pixels to 64 MiB across global and profile assets.
+- Reject hard links to the application's SQLite database on Unix when checking the captcha store.
+- Document that early cache eviction can reset image and wrong-answer quotas.
 
 ## [0.1.0] - 2026-12-04
 

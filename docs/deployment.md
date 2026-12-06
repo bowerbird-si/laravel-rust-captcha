@@ -28,7 +28,7 @@ app must see the same store, or an answer can be checked against a process that 
 | --- | --- |
 | `redis` | Recommended. Requires `CAPTCHA_TRUST_STORE=true`. |
 | `database` (Postgres, MySQL) | Requires `CAPTCHA_TRUST_STORE=true`. Enable the captcha crate's `database` feature and use a writer-only connection. Checks use another pooled connection, outside your transaction. |
-| `database` (SQLite) | Requires `CAPTCHA_TRUST_STORE=true`. Enable `database` if the app already enables Laravel's SQLite driver, or use `database-sqlite` to enable both. Give the captcha store a separate file. Boot compares the effective filenames, including across connection aliases. |
+| `database` (SQLite) | Requires `CAPTCHA_TRUST_STORE=true`. Enable `database` if the app already enables Laravel's SQLite driver, or use `database-sqlite` to enable both. Give the captcha store a separate file. Boot compares canonical paths and, on Unix when file metadata is available, rejects hard links to the same file. |
 | Custom | Requires `CAPTCHA_TRUST_STORE=true`. The driver must provide atomic `add`, `increment`, `decrement` and `forget`. `forget` must report whether it removed a live value. |
 | `memory` | Refused, unless `CAPTCHA_SINGLE_PROCESS=true`: each process has its own memory. |
 | `failover` | Refused: it can answer different operations from different stores. |
@@ -53,9 +53,10 @@ transaction that rolls back still counts the attempt, so a failing form can't ha
 | Wait for a free renderer | 1 second, then 503 | |
 | Wait for the entire check | 2 seconds, then the check fails closed | |
 
-Both limits use the challenge store. Each fixed window admits at most N image requests per client
-per clock minute across profiles, and at most N wrong answers per client and profile per clock
-minute. Keep clocks synchronized across application processes that share the store.
+Both quotas use fixed clock-minute windows on the challenge store. Keep clocks synchronized across
+application processes that share the store. To enforce strict quotas, give the store enough
+capacity and configure it not to evict live counters. Don't flush the store or delete these keys
+while their windows are active. A missing counter starts a new count, even in the same window.
 
 ## Caching and proxies
 

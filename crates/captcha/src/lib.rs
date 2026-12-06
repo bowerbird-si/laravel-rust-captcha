@@ -23,10 +23,18 @@
 //!     });
 //! ```
 //!
-//! # Database cache stores
+//! # Challenge stores
+//!
+//! The image and wrong-answer quotas require the cache to retain their counters until the clock-minute
+//! windows end. If a counter is evicted or cleared early, later requests can start a new count in
+//! the same window. Configure the store to prevent early eviction of live counters.
+//!
+//! ## Database cache stores
 //!
 //! In production, database cache stores require `CAPTCHA_TRUST_STORE=true`, the `database` feature and a writer-only cache
-//! connection. SQLite needs its own file, even when the app uses a different connection name. See [Laravel's database cache replica reads](https://github.com/laravel/rust-framework/issues/847).
+//! connection. SQLite needs its own file, even when the app uses a different connection name. Boot
+//! compares canonical paths and, on Unix, file identities when available, so hard links are also refused.
+//! See [Laravel's database cache replica reads](https://github.com/laravel/rust-framework/issues/847).
 //! Enable `database-sqlite` to turn on these checks and Laravel's SQLite driver together. Laravel 0.2
 //! requires at least one driver when its database feature is enabled. See [Laravel's driverless database build](https://github.com/laravel/rust-framework/issues/846).
 

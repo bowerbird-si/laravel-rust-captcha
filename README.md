@@ -75,7 +75,7 @@ Each difference has a reason; [Migrating from PHP](docs/migrating-from-php.md) l
   `APP_KEY`; the answer itself is never stored or sent, and `encrypt` is ignored.
 - **One pass per challenge.** A correct answer passes only for the check that removes the challenge, so
   two simultaneous submissions can't both pass. Every comparison counts against the attempt limit, and
-  wrong answers per client are capped.
+  the wrong-answer quota applies across challenges in the same profile.
 - **Sessions.** The challenge store, not the session cookie, decides which image is current, per
   profile. Issuing through the JSON route doesn't touch the session.
 - **Profiles.** A rule checks one profile (`default` unless named), so an easier profile can't pass a
@@ -84,8 +84,9 @@ Each difference has a reason; [Migrating from PHP](docs/migrating-from-php.md) l
   The default message is "The :attribute is incorrect.".
 - **Images:** `quality` is honoured (PHP always used 75), string alphabets split by character, math
   text is spaced by its own length, `HEAD` issues nothing, and responses carry `Cache-Control: no-store`.
-- **Limits:** image requests and wrong answers are throttled per client, renders are bounded, and
-  out-of-range settings stop the app at boot.
+- **Limits:** image requests and wrong answers are throttled per client. Strict quotas require a
+  store that keeps counters until their windows end, even under cache pressure. Renders are bounded,
+  and out-of-range settings stop the app at boot.
 - **`captcha_img`** escapes attribute values and drops unsafe attributes.
 - **Input:** surrounding ASCII whitespace is trimmed before comparing (PHP compared it as typed).
 - **Stores:** challenges need a cache store every process shares; `discard`, failover and process-local
@@ -109,7 +110,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-70 tests · 44 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+72 tests · 44 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
