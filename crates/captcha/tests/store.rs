@@ -14,7 +14,7 @@ use laravel::Application;
 use laravel::cache::{MemoryStore, Store};
 use laravel::config::cache::{DatabaseStore, RedisStore, StoreConfig};
 use laravel::config::{database, redis};
-use laravel::db::{self, sqlx::AssertSqlSafe};
+use laravel::db::{self, AssertSqlSafe};
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::{Json, Request};
 use laravel::testing::{TestResponse, prelude::*};

@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
+### Changed
+
+- **Breaking:** the Laravel integration requires `laravel-rust` 0.3 instead of 0.2.
+  The optional Blade integration requires `oxblade` and `oxblade-laravel` 0.6 instead of 0.3.
+
+### Migration from 0.3
+
+Before:
+
+```toml
+laravel-rust = { version = "0.2", default-features = false }
+laravel-rust-captcha = { version = "0.3", features = ["oxblade"] }
+oxblade-laravel = ">=0.3.4, <0.4"
+```
+
+After:
+
+```toml
+laravel-rust = { version = "0.3", default-features = false }
+laravel-rust-captcha = { version = "0.4", features = ["oxblade"] }
+oxblade-laravel = "0.6"
+```
+
+If you do not use Blade, leave out the `oxblade` feature and `oxblade-laravel`
+dependency. Update any direct `oxblade` dependency to `0.6` as well.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

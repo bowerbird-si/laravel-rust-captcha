@@ -3,7 +3,11 @@
 
 tagline = "mews/captcha's image captcha, in Laravel for Rust."
 lead = "A self-hosted image captcha with mews/captcha's profiles, routes, helpers and validation rules. Nothing is sent to Google or Cloudflare, and each challenge passes at most once, even when two submissions arrive together."
-install = "cargo add laravel-rust-captcha"
+install = "cargo add laravel-rust-captcha@0.4"
+
+[[feature]]
+title = "Compatibility"
+text = "Requires Laravel for Rust 0.3. The optional Blade integration uses Oxblade 0.6."
 
 [[feature]]
 title = "PHP is the oracle"
@@ -63,7 +67,7 @@ code = """
 
 [[example]]
 title = "In an Oxblade view"
-text = "Enable the optional `oxblade` feature (`cargo add laravel-rust-captcha --features oxblade`) for `<x-captcha />` and the `captcha_src`, `captcha_img`, and `captcha_field` Blade helpers."
+text = "Enable the optional `oxblade` feature (`cargo add laravel-rust-captcha@0.4 --features oxblade`) for `<x-captcha />` and the `captcha_src`, `captcha_img`, and `captcha_field` Blade helpers."
 lang = "blade"
 code = """
 <x-captcha profile="flat" class="captcha" alt="Type the characters" />

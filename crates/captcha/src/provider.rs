@@ -286,7 +286,7 @@ fn same_sqlite_file(first: &std::path::Path, second: &std::path::Path) -> larave
 /// Read the writer's actual SQLite filename, including URL decoding, relative paths and overrides
 /// resolved by the framework. SQLite returns an empty filename for an in-memory database.
 #[cfg(feature = "database")]
-async fn sqlite_file(connection: &laravel::db::AnyConnection) -> laravel::Result<Option<std::path::PathBuf>> {
+async fn sqlite_file(connection: &laravel::db::Connection) -> laravel::Result<Option<std::path::PathBuf>> {
     let path = connection
         .query("SELECT file FROM pragma_database_list WHERE name = 'main'")
         .use_write_connection()

@@ -7,9 +7,9 @@ Install the crate, register its provider and protect your first form with an ima
 Add the crate:
 
 ```sh
-cargo add laravel-rust-captcha
+cargo add laravel-rust-captcha@0.4
 # Or with optional Oxblade Blade helpers and <x-captcha />:
-cargo add laravel-rust-captcha --features oxblade
+cargo add laravel-rust-captcha@0.4 --features oxblade
 ```
 
 Register the provider and configure the input exemptions in `src/app.rs`:

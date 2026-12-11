@@ -1,6 +1,7 @@
 //! The validation rule. PHP: the `captcha` and `captcha_api:{key},{config}` rules.
 
 use laravel::validation::{Field, InputValue, Rule, RuleError, ValidationRule};
+use laravel_http::validation::FieldInternals as _;
 
 use crate::challenge::{Error, Verdict};
 use crate::manager::CaptchaManager;

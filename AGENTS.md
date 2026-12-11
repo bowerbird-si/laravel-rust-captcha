@@ -1,14 +1,14 @@
 # laravel-rust-captcha
 
 Self-hosted image captcha for Laravel for Rust, a Rust-first port of the PHP package `mews/captcha`
-(MIT). One crate, `crates/captcha` (`laravel-rust-captcha`). It depends on `laravel-rust` `0.2` with
+(MIT). One crate, `crates/captcha` (`laravel-rust-captcha`). It depends on `laravel-rust` `0.3` with
 `default-features = false`.
 
 The design is shared with the Go port (`bowerbird-si/laravel-go-captcha`): the challenge model, the
 consumption contract, the verifier and the intended differences. `parity.toml` lists every PHP ability,
 `conformance/fixtures/differences.json` the agreed differences, and `design/` the threat model.
 
-This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/046431d9881ecb6df5c1f49927120ac78da2af93/STANDARDS.md)
+This package follows the bowerbird-si [package standards](https://github.com/bowerbird-si/package-kit/blob/23086d6ac61598f9590b1d93d0cfd0ee86e18a1d/STANDARDS.md)
 at the kit commit pinned in `kit.toml`. The skills in `.agents/skills/` teach the workflows; read the
 matching one before you start:
 

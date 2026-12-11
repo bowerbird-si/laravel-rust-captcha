@@ -21,7 +21,7 @@ marked safe, so don't escape it again:
 ## Blade views
 
 Enable the optional `oxblade` feature on `laravel-rust-captcha` and add `oxblade-laravel` with
-version `>=0.3.4, <0.4` to your app. MiniJinja stays enabled by default. Register both providers
+version `0.6` to your app. MiniJinja stays enabled by default. Register both providers
 in your app's `with_providers` closure:
 
 ```rust

@@ -36,7 +36,7 @@ app must see the same store, or an answer can be checked against a process that 
 | `failover` | Refused: it can answer different operations from different stores. |
 | `discard` | Refused: it keeps nothing, so every check would fail. |
 
-Laravel for Rust 0.2 lets an app replace a driver factory under a built-in name. Verify that the
+Laravel for Rust lets an app replace a driver factory under a built-in name. Verify that the
 resolved backend is shared and provides the atomic operations above before setting
 `CAPTCHA_TRUST_STORE=true` for any production shared store. The app stops at boot if the store is refused.
 

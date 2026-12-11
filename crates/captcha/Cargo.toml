@@ -29,13 +29,15 @@ minijinja = ["laravel-rust/minijinja"]
 oxblade = ["dep:oxblade", "dep:oxblade-laravel"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
-ab_glyph = "0.2"
+laravel-rust = { version = "0.3", default-features = false }
+# Keep request-backed validation working on 0.3 (laravel/rust-framework#848).
+laravel-http = { package = "laravel-rust-http", version = "0.3", default-features = false }
+ab_glyph = "0.2.33"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 imageproc = { version = "0.27", default-features = false, features = ["text"] }
-oxblade = { version = ">=0.3.4, <0.4", optional = true }
-oxblade-laravel = { version = ">=0.3.4, <0.4", optional = true }
+oxblade = { version = "0.6", optional = true }
+oxblade-laravel = { version = "0.6", optional = true }
 hmac = "0.13"
 sha2 = "0.11"
 rand = { version = "0.9", default-features = false, features = ["os_rng", "std", "std_rng"] }
@@ -49,7 +51,7 @@ tower = { version = "0.5", features = ["util"] }
 
 [dev-dependencies]
 tempfile = "3"
-laravel-rust = { version = "0.2", default-features = false, features = ["minijinja", "database-sqlite", "database-postgres", "redis"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["minijinja", "database-sqlite", "database-postgres", "redis"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints]
