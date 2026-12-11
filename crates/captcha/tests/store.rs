@@ -753,6 +753,53 @@ async fn production_refuses_sqlite_hard_links_but_accepts_separate_files() {
     }
 }
 
+#[cfg(all(feature = "database", unix))]
+#[tokio::test]
+async fn production_refuses_non_utf8_sqlite_hard_link_even_with_replacement_decoy() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let files = tempfile::tempdir().unwrap();
+    let raw_file = files.path().join(OsString::from_vec(b"app-\xff.sqlite".to_vec()));
+    let decoy_file = files.path().join("app-\u{FFFD}.sqlite");
+    let hard_link = files.path().join("alias.sqlite");
+    std::fs::File::create(&raw_file).unwrap();
+    std::fs::File::create(&decoy_file).unwrap();
+    std::fs::hard_link(&raw_file, &hard_link).unwrap();
+
+    for (cache_file, is_alias) in [(hard_link, true), (decoy_file, false)] {
+        let writer = database::SqliteOptions::new()
+            .filename(raw_file.clone())
+            .create_if_missing(true);
+        let cache = database::SqliteOptions::new()
+            .filename(cache_file)
+            .create_if_missing(true);
+        let app = builder()
+            .with_config(move |config, _| {
+                config.app.env = laravel::config::app::Environment::Production;
+                config.section_mut::<CaptchaConfig>().trust_store = true;
+                let mut database = database::Database {
+                    default: "app".into(),
+                    ..database::Database::default()
+                };
+                database.add_connection("app", database::ConnectionConfig::sqlite(writer));
+                database.add_connection(CONNECTION, database::ConnectionConfig::sqlite(cache));
+                config.set(database);
+                config
+                    .cache
+                    .add_store(STORE, DatabaseStore::new().connection(CONNECTION));
+            })
+            .create();
+        let boot = app.boot().await;
+        if is_alias {
+            let error = boot.unwrap_err();
+            assert!(error.to_string().contains("separate SQLite file"), "{error}");
+        } else {
+            boot.unwrap();
+        }
+    }
+}
+
 #[cfg(not(feature = "database"))]
 #[tokio::test]
 async fn production_database_requires_the_captcha_database_feature() {

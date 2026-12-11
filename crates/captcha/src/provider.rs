@@ -287,18 +287,37 @@ fn same_sqlite_file(first: &std::path::Path, second: &std::path::Path) -> larave
 /// resolved by the framework. SQLite returns an empty filename for an in-memory database.
 #[cfg(feature = "database")]
 async fn sqlite_file(connection: &laravel::db::Connection) -> laravel::Result<Option<std::path::PathBuf>> {
-    let path = connection
-        .query("SELECT file FROM pragma_database_list WHERE name = 'main'")
+    let bytes = connection
+        .query("SELECT CAST(file AS BLOB) FROM pragma_database_list WHERE name = 'main'")
         .use_write_connection()
-        .scalar::<String>()
+        .scalar::<Vec<u8>>()
         .await?;
-    path.filter(|path| !path.is_empty())
+    bytes
+        .filter(|bytes| !bytes.is_empty())
+        .map(sqlite_path_from_bytes)
+        .transpose()?
         .map(|path| {
             std::fs::canonicalize(path).map_err(|error| {
                 laravel::abort_with(500, format!("could not resolve a SQLite database filename: {error}"))
             })
         })
         .transpose()
+}
+
+#[cfg(feature = "database")]
+fn sqlite_path_from_bytes(bytes: Vec<u8>) -> laravel::Result<std::path::PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        Ok(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes)))
+    }
+
+    #[cfg(not(unix))]
+    {
+        String::from_utf8(bytes)
+            .map(std::path::PathBuf::from)
+            .map_err(|error| laravel::abort_with(500, format!("could not decode a SQLite database filename: {error}")))
+    }
 }
 
 #[cfg(all(test, feature = "database", unix))]
