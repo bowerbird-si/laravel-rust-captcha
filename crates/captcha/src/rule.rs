@@ -116,10 +116,13 @@ impl From<Captcha> for Rule {
 }
 
 fn text(value: Option<&InputValue>) -> Option<&str> {
-    match value? {
-        InputValue::String(s) => Some(s.as_str()),
-        InputValue::Number(n) => Some(n.as_str()),
-        _ => None,
+    let value = value?;
+    if let Some(s) = value.as_str() {
+        Some(s)
+    } else if let Some(n) = value.as_number() {
+        Some(n.as_str())
+    } else {
+        None
     }
 }
 
