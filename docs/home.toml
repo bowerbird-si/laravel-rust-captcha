@@ -7,7 +7,7 @@ install = "cargo add laravel-rust-captcha@0.4"
 
 [[feature]]
 title = "Compatibility"
-text = "Requires Laravel for Rust 0.3. The optional Blade integration uses Oxblade 0.6."
+text = "Requires Laravel for Rust 0.4. The optional Blade integration uses Oxblade 0.6."
 
 [[feature]]
 title = "PHP is the oracle"

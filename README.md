@@ -109,7 +109,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-captcha` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
+| `laravel-rust-captcha` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+Requires `oxblade` 0.7 (was 0.6) and `laravel-rust` 0.4 (was 0.3).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.7 (was 0.6) and `laravel-rust` 0.4 (was 0.3).
+- Framework 0.4 compatibility: fix: migrate InputValue pattern matches to accessor methods.
+
+### Migration from 0.4
+
+Update your dependencies in `Cargo.toml`.
+
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.6"
+laravel-rust = "0.3"
+laravel-rust-captcha = "0.4"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.7"
+laravel-rust = "0.4"
+laravel-rust-captcha = "0.5"
+```
+
+
 ## [0.4.0] - 2026-12-11
 
 ### Changed
