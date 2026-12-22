@@ -1,7 +1,7 @@
 # laravel-rust-captcha
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-captcha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-captcha?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-captcha) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-captcha?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-captcha) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2044%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-captcha/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-captcha/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-captcha?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-captcha) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-captcha?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-captcha) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2044%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [mews/captcha](https://github.com/mewebstudio/captcha) 3.5 for Laravel for Rust: a self-hosted
@@ -11,7 +11,7 @@ and validation rules, and adds one-time challenges that hold up under simultaneo
 ## Quick start
 
 ```sh
-cargo add laravel-rust-captcha@0.4
+cargo add laravel-rust-captcha@0.6
 ```
 
 Register the provider and configure the input exemptions in `src/app.rs`:
@@ -52,7 +52,7 @@ In production, set `CAPTCHA_STORE` to a cache store every process shares, such a
 `CAPTCHA_TRUST_STORE=true` after verifying the backend. The
 [guide](docs/index.md) covers profiles, keyed challenges for Inertia and APIs, testing and deployment.
 
-With Oxblade 0.6, enable the optional `oxblade` feature for `<x-captcha />` and the same helpers.
+With Oxblade 0.8, enable the optional `oxblade` feature for `<x-captcha />` and the same helpers.
 See [Blade views](docs/forms.md#blade-views) for provider setup.
 
 ## PHP parity
@@ -109,7 +109,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-captcha` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
+| `laravel-rust-captcha` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->

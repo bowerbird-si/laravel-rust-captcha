@@ -1,7 +1,7 @@
 # laravel-rust-captcha
 
 Self-hosted image captcha for Laravel for Rust, a Rust-first port of the PHP package `mews/captcha`
-(MIT). One crate, `crates/captcha` (`laravel-rust-captcha`). It depends on `laravel-rust` `0.3` with
+(MIT). One crate, `crates/captcha` (`laravel-rust-captcha`). It depends on `laravel-rust` `0.5` with
 `default-features = false`.
 
 The design is shared with the Go port (`bowerbird-si/laravel-go-captcha`): the challenge model, the

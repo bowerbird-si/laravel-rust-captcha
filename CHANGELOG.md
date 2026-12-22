@@ -2,6 +2,44 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+Requires `oxblade` 0.8 (was 0.7) and `laravel-rust` 0.5 (was 0.4).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.8 (was 0.7) and `laravel-rust` 0.5 (was 0.4).
+
+### Added
+
+- A Discord community badge, a "Questions and help" contact in the issue chooser and `SUPPORT.md`.
+
+### Fixed
+
+- The install commands and requirement lines in the README and the guides name the current versions.
+
+### Migration from 0.5
+
+Update your dependencies in `Cargo.toml`.
+
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.7"
+laravel-rust = "0.4"
+laravel-rust-captcha = "0.5"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.8"
+laravel-rust = "0.5"
+laravel-rust-captcha = "0.6"
+```
+
 ## [0.5.0] - 2026-12-17
 
 Requires `oxblade` 0.7 (was 0.6) and `laravel-rust` 0.4 (was 0.3).
