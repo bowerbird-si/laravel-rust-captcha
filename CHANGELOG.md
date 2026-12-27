@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+Requires `oxblade` 0.9 (was 0.8) and `laravel-rust` 0.7 (was 0.5).
+
+### Changed
+
+- **Breaking:** requires `oxblade` 0.9 (was 0.8) and `laravel-rust` 0.7 (was 0.5).
+
+### Migration from 0.6
+Update your dependencies in `Cargo.toml`.
+Before:
+
+```toml
+[dependencies]
+oxblade = "0.8"
+laravel-rust = "0.5"
+laravel-rust-captcha = "0.6"
+```
+
+After:
+
+```toml
+[dependencies]
+oxblade = "0.9"
+laravel-rust = "0.7"
+laravel-rust-captcha = "0.7"
+```
+
 ## [0.6.0] - 2026-12-22
 
 Requires `oxblade` 0.8 (was 0.7) and `laravel-rust` 0.5 (was 0.4).

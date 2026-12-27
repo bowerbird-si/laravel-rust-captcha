@@ -11,7 +11,7 @@ and validation rules, and adds one-time challenges that hold up under simultaneo
 ## Quick start
 
 ```sh
-cargo add laravel-rust-captcha@0.6
+cargo add laravel-rust-captcha@0.7
 ```
 
 Register the provider and configure the input exemptions in `src/app.rs`:
@@ -52,7 +52,7 @@ In production, set `CAPTCHA_STORE` to a cache store every process shares, such a
 `CAPTCHA_TRUST_STORE=true` after verifying the backend. The
 [guide](docs/index.md) covers profiles, keyed challenges for Inertia and APIs, testing and deployment.
 
-With Oxblade 0.8, enable the optional `oxblade` feature for `<x-captcha />` and the same helpers.
+With Oxblade 0.9, enable the optional `oxblade` feature for `<x-captcha />` and the same helpers.
 See [Blade views](docs/forms.md#blade-views) for provider setup.
 
 ## PHP parity
@@ -109,7 +109,7 @@ of a PHP `config/captcha.php`. See [Configuration](docs/configuration.md) and
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-captcha` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
+| `laravel-rust-captcha` | `laravel-rust` 0.7 | 0.7.0 | 0.7.0 | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
