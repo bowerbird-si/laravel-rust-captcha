@@ -5,6 +5,7 @@
     reason = "integration test helpers fail on invalid setup"
 )]
 
+use std::future::Future;
 use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -454,8 +455,21 @@ impl GatedStore {
             }
         };
         if let Some(gate) = gate {
-            gate.reached.add_permits(1);
-            gate.resume.acquire().await.unwrap().forget();
+            // Register as a waiter on `resume` before signalling `reached` so this poll
+            // yields back to any outer `select!` before `resume` can wake it.
+            let mut resume = std::pin::pin!(gate.resume.acquire());
+            let mut reached = false;
+            std::future::poll_fn(|cx| {
+                let poll = resume.as_mut().poll(cx);
+                if !reached {
+                    reached = true;
+                    gate.reached.add_permits(1);
+                }
+                poll
+            })
+            .await
+            .unwrap()
+            .forget();
         }
     }
 }
